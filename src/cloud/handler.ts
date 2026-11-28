@@ -244,7 +244,10 @@ async function mcp(cloud: Cloud, req: IncomingMessage, res: ServerResponse): Pro
   await withTenant(cloud.connect, cloud.env, account, cloud.mail, (ctx) => handleMcp(ctx, req, res), cloud.now);
 }
 
-async function dashboard(cloud: Cloud, req: IncomingMessage, res: ServerResponse, session: Session): Promise<void> {
+async function dashboard(cloud: Cloud, req: IncomingMessage, res: ServerResponse, session: Session, url: URL): Promise<void> {
+  // Read from a fixed list: the rewrite to this function adds query parameters of its own.
+  const chosen = Number(url.searchParams.get('jaar'));
+  const year = availableYears().includes(chosen) ? chosen : undefined;
   const account = await accountFor(cloud, session.user);
   const access = accessOf(account, cloud.env, cloud.now());
   const data = await withTenant(
@@ -258,8 +261,10 @@ async function dashboard(cloud: Cloud, req: IncomingMessage, res: ServerResponse
       const years = new Set([yearOf(new Date(cloud.now()).toISOString().slice(0, 10))]);
       for (const invoice of invoices) years.add(yearOf(invoice.issue_date));
       for (const expense of await store.listExpenses(ctx.db)) years.add(yearOf(expense.date));
+      const overview = (await reports.overview(ctx)) as Record<string, unknown>;
       return {
-        overview: (await reports.overview(ctx)) as Record<string, unknown>,
+        overview,
+        books: overview.setup === 'nog niet ingericht' ? undefined : await reports.dashboard(ctx, { year }),
         missing: expenses.slice(0, 20).map((e) => ({ ref: e.ref, vendor: e.vendor, date: e.date, link: uploadLink(ctx.config, e.ref) })),
         years: [...years].filter((year) => availableYears().includes(year)).sort(),
         business: { details: await store.getBusiness(ctx.db), form: await businessFormState(ctx, account.email) },
@@ -284,6 +289,7 @@ async function dashboard(cloud: Cloud, req: IncomingMessage, res: ServerResponse
       years: data.years,
       business: data.business,
       today: dutchToday(cloud.now()),
+      books: data.books,
     }),
   );
 }
@@ -442,7 +448,7 @@ async function app(cloud: Cloud, req: IncomingMessage, res: ServerResponse, url:
     if (outcome.ok) return redirect(res, '/app#stap-2');
     return sendHtml(res, 400, (nonce) => businessPage(nonce, { values: outcome.values, errors: outcome.errors, fixed: outcome.fixed, message: outcome.message }));
   }
-  if (page === '' && req.method === 'GET') return dashboard(cloud, req, res, session);
+  if (page === '' && req.method === 'GET') return dashboard(cloud, req, res, session, url);
   return send(res, 404, 'Niet gevonden.');
 }
 

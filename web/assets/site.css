@@ -638,6 +638,55 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 .status-chip { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; padding: 6px 12px; border-radius: 999px; font: 500 13px var(--mono); background: rgba(74, 222, 128, 0.12); color: var(--success); }
 .status-chip.warn { background: rgba(250, 73, 1, 0.14); color: var(--o-2); }
 
+/* ---------- Dashboard: the books on one page ---------- */
+.app.dash { max-width: 940px; }
+.reserve .big { font: 700 clamp(40px, 6vw, 60px) var(--display); letter-spacing: -0.035em; color: var(--text); margin: 6px 0 4px; line-height: 1.05; }
+.sums { list-style: none; padding: 0; margin: 14px 0 0; }
+.sums li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--line); color: var(--text-2); line-height: 1.4; }
+.sums li:last-child { border-bottom: 0; }
+.sums strong { color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sums li.quiet, .sums li.quiet strong { color: var(--muted); font-size: 14.5px; }
+.reserve label { display: block; margin-top: 22px; }
+.saldo { display: flex; align-items: center; gap: 10px; max-width: 340px; }
+.saldo span { font: 600 20px var(--display); color: var(--muted); margin-top: 10px; }
+.app p.free { font-weight: 600; color: var(--text); }
+.app p.free.short { color: #ff9b7a; }
+.years { display: flex; gap: 8px; margin-top: 18px; }
+.years a { padding: 6px 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18); color: var(--text-2); font: 500 14px var(--mono); }
+.years a[aria-current='page'] { background: var(--orange); border-color: var(--orange); color: var(--ink); }
+.table-wrap { overflow-x: auto; margin-top: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+table.bk-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+table.bk-table th { text-align: left; font: 600 12px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 12px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.bk-table td { padding: 11px 14px; border-bottom: 1px solid var(--line); color: var(--text-2); vertical-align: top; line-height: 1.4; }
+table.bk-table tr:last-child td { border-bottom: 0; }
+table.bk-table td strong { color: var(--text); }
+table.bk-table small { color: var(--muted); font-size: 13px; }
+table.bk-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.steps tr.sum td { color: var(--text); font-weight: 600; border-top: 1px solid rgba(255, 255, 255, 0.18); }
+table.steps tr.total td { color: var(--o-1); font-size: 17px; }
+.tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font: 500 12.5px var(--mono); background: rgba(255, 255, 255, 0.07); color: var(--text-2); white-space: nowrap; }
+.tag.ok { background: rgba(74, 222, 128, 0.12); color: var(--success); }
+.tag.late { background: rgba(250, 73, 1, 0.16); color: var(--o-2); }
+.bk-meter { height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; margin-top: 14px; }
+.bk-meter span { display: block; height: 100%; background: var(--success); border-radius: 999px; }
+.bk-meter.warn span { background: var(--orange); }
+.log { list-style: none; padding: 0; margin: 4px 0 0; }
+.log li { padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--text-2); line-height: 1.5; }
+.log li:last-child { border-bottom: 0; }
+.log time { font: 13px var(--mono); color: var(--muted); margin-right: 6px; }
+@media (max-width: 640px) {
+  .app.dash { padding-left: 16px; padding-right: 16px; }
+  .sums li { flex-direction: column; gap: 2px; }
+  table.bk-table { font-size: 14px; }
+  /* On a phone each row becomes a small card, labelled from the column head. */
+  table.bk-table:not(.steps) thead { display: none; }
+  table.bk-table:not(.steps) tr { display: block; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  table.bk-table:not(.steps) tr:last-child { border-bottom: 0; }
+  table.bk-table:not(.steps) td { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; border: 0; padding: 3px 0; text-align: right; }
+  table.bk-table:not(.steps) td::before { content: attr(data-label); flex: none; text-align: left; font: 500 11.5px var(--mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+  table.bk-table:not(.steps) td:empty { display: none; }
+}
+
 @media (max-width: 860px) {
   .hdr nav { display: none; }
   .hdr-row { justify-content: space-between; }

@@ -1,5 +1,5 @@
 import { BookizError } from '../errors.ts';
-import { CATEGORIES } from '../core/categories.ts';
+import { CATEGORIES, categoryFor } from '../core/categories.ts';
 import { assertDate, daysBetween, periodBounds, periodFor, yearOf } from '../core/dates.ts';
 import { toCents } from '../core/money.ts';
 import { korActive } from '../core/costs.ts';
@@ -270,6 +270,7 @@ export async function overview(ctx: Ctx) {
       drafts: drafts.length,
     },
     expenses_without_receipt: withoutReceipt.length,
+    opzij_zetten: await setAside(ctx, books, todayDate),
     year_to_date: report && {
       year,
       omzet_cents: report.omzet_cents,
@@ -282,6 +283,257 @@ export async function overview(ctx: Ctx) {
     next_actions: actions.length > 0 ? actions : ['Niets dringends. De administratie is bij.'],
   });
 }
+
+export type VatRow = {
+  period: string;
+  status: 'loopt nog' | 'nog aangeven' | 'te laat' | 'aangegeven, nog betalen' | 'aangegeven';
+  /** Whole euros, as on the form: positive to pay, negative to get back. Null when there is nothing to declare or no rules. */
+  payable: number | null;
+  deadline: string;
+  /** Whether this period's money is still on the move, so it belongs in what to set aside. */
+  open: boolean;
+};
+
+/**
+ * Every btw period whose money has not settled: unfiled ended periods, the
+ * running one, and filed ones until their payment date (Bookiz never learns
+ * that the owner paid). Earlier filed periods of `year` are listed as done.
+ */
+function vatRows(books: Books, todayDate: string, year: number): VatRow[] {
+  const { business, filings } = books;
+  const payableOf = (period: string): number | null => {
+    if (!availableYears().includes(yearOf(periodBounds(period).to))) return null;
+    const result = returnFor(period, books);
+    return result.kor && isEmpty(result) ? null : result.totaal_te_betalen;
+  };
+  const rows: VatRow[] = duePeriods(books, todayDate).map((period) => ({
+    period,
+    status: vatDeadline(period) < todayDate ? 'te laat' : 'nog aangeven',
+    payable: payableOf(period),
+    deadline: vatDeadline(period),
+    open: true,
+  }));
+  for (const filing of filings) {
+    const deadline = vatDeadline(filing.period);
+    const unpaid = deadline >= todayDate;
+    if (!unpaid && !filing.period.startsWith(String(year))) continue;
+    rows.push({ period: filing.period, status: unpaid ? 'aangegeven, nog betalen' : 'aangegeven', payable: filing.payable_euros, deadline, open: unpaid });
+  }
+  const running = periodFor(todayDate, business.vat_period);
+  const started = !business.books_start || periodBounds(running).to >= business.books_start;
+  if (started && !filings.some((filing) => filing.period === running)) {
+    const payable = payableOf(running);
+    rows.push({ period: running, status: 'loopt nog', payable, deadline: vatDeadline(running), open: payable !== null });
+  }
+  return rows.sort((a, b) => a.period.localeCompare(b.period));
+}
+
+/** What the btw rows add up to: still to pay, and to get back. */
+function vatTotals(rows: VatRow[]): { to_pay_cents: number; back_cents: number } {
+  const open = rows.filter((row) => row.open && row.payable !== null).map((row) => (row.payable as number) * 100);
+  return {
+    to_pay_cents: open.filter((amount) => amount > 0).reduce((total, amount) => total + amount, 0),
+    back_cents: Math.abs(open.filter((amount) => amount < 0).reduce((total, amount) => total + amount, 0)),
+  };
+}
+
+/** Profit and the income-tax indication for a year, or why there is none yet. */
+async function incomeTaxFor(ctx: Ctx, books: Books, year: number) {
+  const taxYear = await store.getTaxYear(ctx.db, year);
+  let report: ReturnType<typeof computeYear> | null = null;
+  let unavailable: string | null = null;
+  try {
+    report = computeYear({ year, business: books.business, taxYear, invoices: books.invoices, expenses: books.expenses });
+  } catch (error) {
+    if (!(error instanceof BookizError)) throw error;
+    unavailable = error.message;
+  }
+  const estimate = report ? estimateTax(report, taxYear.wage_income_cents ?? 0) : null;
+  // A loss lowers the tax on a wage, but nothing comes back to set aside.
+  const incomeTax = estimate ? Math.max(0, estimate.reserveren_cents) : null;
+  return { taxYear, report, unavailable, estimate, incomeTax };
+}
+
+/**
+ * What to keep apart from the business account, the same figure for the
+ * assistant (get_overview) and the owner's page.
+ */
+async function setAside(ctx: Ctx, books: Books, todayDate: string) {
+  let year = defaultYear(books, todayDate);
+  let tax = await incomeTaxFor(ctx, books, year);
+  // Early in a year its figures may be unpublished, while last year's income tax is still to come.
+  if (tax.unavailable && year === yearOf(todayDate) && hasDocuments(books, year - 1)) {
+    year -= 1;
+    tax = await incomeTaxFor(ctx, books, year);
+  }
+  const { incomeTax, unavailable } = tax;
+  const totals = vatTotals(vatRows(books, todayDate, year));
+  return {
+    year,
+    eerder_jaar: year === yearOf(todayDate) && hasDocuments(books, year - 1) ? year - 1 : null,
+    btw_cents: totals.to_pay_cents,
+    btw_terug_cents: totals.back_cents,
+    inkomstenbelasting_en_zvw_cents: incomeTax,
+    totaal_cents: totals.to_pay_cents + (incomeTax ?? 0),
+    toelichting:
+      'Btw over alle tijdvakken die nog niet zijn aangegeven of betaald, plus een indicatie van inkomstenbelasting en Zvw over de winst van ' +
+      `${year} tot nu toe${unavailable ? ` (nog niet te berekenen: ${unavailable})` : ''}, alsof het jaar vandaag eindigt. ` +
+      'Een tussenstand: vroeg in het jaar vangen de heffingskortingen de eerste winst op, dus elke nieuwe factuur maakt dit bedrag hoger. ' +
+      'Bookiz kent het banksaldo niet en dit is geen belastingadvies.',
+  };
+}
+
+const documentYears = (books: Books) => [
+  ...books.invoices.filter((i) => !i.imported).map((i) => yearOf(i.issue_date)),
+  ...books.expenses.filter((e) => !e.voided_at && !e.imported).map((e) => yearOf(e.date)),
+];
+const hasDocuments = (books: Books, year: number) => documentYears(books).includes(year) && availableYears().includes(year);
+
+/** The year the page opens on: this year once it has a document, else the last year that has one. */
+function defaultYear(books: Books, todayDate: string): number {
+  const current = yearOf(todayDate);
+  const years = documentYears(books).filter((year) => year < current && availableYears().includes(year));
+  if (hasDocuments(books, current) || years.length === 0) return current;
+  return Math.max(...years);
+}
+
+const TOOL_LABELS: Record<string, string> = {
+  setup_business: 'Bedrijfsgegevens opgeslagen',
+  set_year_facts: 'Gegevens voor de inkomstenbelasting',
+  save_contact: 'Klant opgeslagen',
+  create_invoice: 'Conceptfactuur gemaakt',
+  finalize_invoice: 'Factuur definitief gemaakt',
+  send_invoice: 'Factuur verstuurd',
+  register_payment: 'Betaling verwerkt',
+  credit_invoice: 'Factuur gecrediteerd',
+  save_recurring_invoice: 'Periodieke factuur opgeslagen',
+  recurring_draft: 'Periodieke factuur klaargezet',
+  import_opening_state: 'Overstap ingelezen',
+  record_expense: 'Uitgave geboekt',
+  record_mileage: 'Kilometers geboekt',
+  attach_receipt: 'Bon bewaard',
+  upload_receipt: 'Bon geüpload',
+  void_expense: 'Uitgave geannuleerd',
+  mark_vat_return_filed: 'Btw-aangifte vastgelegd',
+};
+
+/** A few recognisable facts from a logged tool call, by the names the tools take; never the whole input. */
+function auditDetail(input: unknown): string {
+  if (!input || typeof input !== 'object') return '';
+  const fields = input as Record<string, unknown>;
+  const text = (key: string) => (typeof fields[key] === 'string' || typeof fields[key] === 'number' ? String(fields[key]) : null);
+  const euro = (value: number) => `€ ${value.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  // create_invoice and save_recurring_invoice send lines; their sum is what the owner recognises.
+  const lines = Array.isArray(fields.lines) ? (fields.lines as { quantity?: unknown; unit_price?: unknown }[]) : null;
+  const net = lines?.reduce((total, line) => total + Number(line.quantity ?? 0) * Number(line.unit_price ?? 0), 0);
+  return [
+    text('ref'),
+    text('number'),
+    fields.draft_id !== undefined ? `concept ${text('draft_id')}` : null,
+    text('vendor'),
+    text('name'),
+    text('period'),
+    text('switch_date') && `overstap per ${text('switch_date')}`,
+    typeof fields.amount === 'number' ? euro(fields.amount) : null,
+    typeof net === 'number' && Number.isFinite(net) && net !== 0 ? `${euro(net)} excl. btw` : null,
+    text('km') && `${text('km')} km`,
+    text('year'),
+  ]
+    .filter(Boolean)
+    .join(', ')
+    .slice(0, 160);
+}
+
+/**
+ * Everything the owner's page shows, in cents: what came in and went out, btw
+ * per period, the income-tax indication, the KOR, the balance items Bookiz
+ * knows, what to set aside, and what the assistant did lately.
+ */
+export async function dashboard(ctx: Ctx, input: { year?: number | undefined } = {}) {
+  const books = await loadBooks(ctx.db);
+  const { business, invoices, expenses } = books;
+  const todayDate = todayOf(ctx);
+  const year = input.year ?? defaultYear(books, todayDate);
+  const vat = vatRows(books, todayDate, year);
+  const totals = vatTotals(vat);
+  const { taxYear, report, unavailable, estimate } = await incomeTaxFor(ctx, books, year);
+
+  const names = new Map<number, string>();
+  for (const invoice of invoices) {
+    if (yearOf(invoice.issue_date) !== year) continue;
+    if (invoice.contact_snapshot) names.set(invoice.id, invoice.contact_snapshot.name);
+    else names.set(invoice.id, (await store.getContact(ctx.db, invoice.contact_id).catch(() => null))?.name ?? 'onbekend');
+  }
+  const inYear = invoices.filter((invoice) => yearOf(invoice.issue_date) === year);
+  const unpaid = invoices.filter((invoice) => invoice.status === 'final' && !invoice.paid_on);
+  const rules = availableYears().includes(year) ? rulesFor(year) : null;
+  const korLimit = rules ? toCents(rules.rules.kor_omzetgrens.value) : null;
+
+  const audit = [...(await store.listAudit(ctx.db, yearOf(todayDate) - 1)), ...(await store.listAudit(ctx.db, yearOf(todayDate)))]
+    .filter((entry) => entry.outcome !== 'reserved')
+    .slice(-15)
+    .reverse();
+
+  return {
+    today: todayDate,
+    year,
+    years: [...new Set([yearOf(todayDate), ...invoices.map((i) => yearOf(i.issue_date)), ...expenses.map((e) => yearOf(e.date))])]
+      .filter((y) => availableYears().includes(y))
+      .sort(),
+    // Always the same figure as get_overview, whichever year the page shows.
+    set_aside: await setAside(ctx, books, todayDate),
+    vat,
+    income_tax: report
+      ? { report, estimate, facts: taxYear, net_after_tax_cents: estimate ? report.winst_cents - Math.max(0, estimate.reserveren_cents) : null }
+      : { unavailable },
+    private_paid_cents: report?.prive_betaald_cents ?? 0,
+    kor: {
+      active: korActive(business, todayDate),
+      since: business.kor_since,
+      until: business.kor_until,
+      turnover_cents: report?.omzet_cents ?? null,
+      limit_cents: korLimit,
+      source: rules?.rules.kor_omzetgrens.source ?? null,
+    },
+    invoices: inYear
+      .map((invoice) => ({ ...summarize(invoice, todayDate), customer: names.get(invoice.id) ?? 'onbekend', imported: invoice.imported }))
+      .sort((a, b) => b.issue_date.localeCompare(a.issue_date) || b.id - a.id),
+    expenses: expenses
+      .filter((expense) => yearOf(expense.date) === year)
+      .map((expense) => ({
+        ref: expense.ref,
+        date: expense.date,
+        vendor: expense.vendor,
+        description: expense.description,
+        kind: expense.kind,
+        category: expense.kind === 'mileage' ? 'Kilometers eigen auto' : expense.kind === 'investment' ? 'Bedrijfsmiddel' : categoryFor(expense.category).label,
+        total_cents: expense.total_cents,
+        vat_cents: expense.vat_cents,
+        km: expense.km,
+        paid_from: expense.paid_from,
+        vat_period: expense.vat_period,
+        receipt: expense.kind === 'mileage' ? 'n.v.t.' : expense.receipt ? 'bewaard' : 'ontbreekt',
+        voided: expense.voided_at !== null,
+      }))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.ref.localeCompare(a.ref)),
+    balance: {
+      debtors_cents: unpaid.reduce((total, invoice) => total + invoice.total_cents, 0),
+      debtors_count: unpaid.length,
+      book_value_cents: report ? report.afschrijvingen.reduce((total, d) => total + d.book_value_end_cents, 0) : null,
+      btw_to_pay_cents: totals.to_pay_cents,
+      btw_back_cents: totals.back_cents,
+    },
+    activity: audit.map((entry) => ({
+      at: entry.at,
+      action: TOOL_LABELS[entry.tool] ?? entry.tool,
+      detail: auditDetail(entry.input),
+      ok: entry.outcome === 'ok',
+      outcome: entry.outcome === 'ok' ? 'gelukt' : entry.outcome.replace(/^error: /, 'mislukt: '),
+    })),
+  };
+}
+
+export type Dashboard = Awaited<ReturnType<typeof dashboard>>;
 
 export async function yearReport(ctx: Ctx, input: { year?: number | undefined }) {
   const { business, invoices, expenses, filings } = await loadBooks(ctx.db);
