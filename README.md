@@ -141,7 +141,7 @@ instead of corrupting your books. To use several assistants at once, run the
 
 | Tool | What it does |
 | --- | --- |
-| `get_overview` | Where you stand: open btw periods and deadlines, unpaid invoices, missing receipts, profit, what to set aside, next actions |
+| `get_overview` | Where you stand: open btw periods and deadlines, unpaid invoices, missing receipts, profit, what to set aside for btw and income tax, next actions |
 | `setup_business` | Business profile: name, address, KvK, btw-id, IBAN, KOR period, filing frequency |
 | `set_year_facts` | Urencriterium, startersaftrek and wage income for a year |
 | `save_contact` · `find_contacts` | Customers |
@@ -251,6 +251,15 @@ After the trial, booking stops and the dashboard offers the Stripe payment
 link, which returns to `/app`. Once anything is booked, the filing frequency and
 the KOR are fixed in that form: the filing frequency cannot change any more,
 and ending the KOR goes through the assistant.
+
+Once the business is set up, `/app` shows the whole administration on one
+page, so the owner can check what the assistant booked: what to set aside for
+the Belastingdienst (btw of every period not yet filed or paid, plus the income
+tax and Zvw indication; the same figure `get_overview` gives the assistant),
+btw per period, the steps from profit to income tax, the KOR against its limit,
+every invoice and expense of the year, the balance items Bookiz knows, and the
+latest changes made through the assistant, failed ones included. The owner can
+type their bank balance to see what is free to spend; it stays in the browser.
 
 ### Remote server
 

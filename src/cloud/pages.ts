@@ -1,4 +1,5 @@
 import type { BusinessFormErrors, BusinessFormField, BusinessFormValues } from '../app/business-form.ts';
+import type { Dashboard } from '../app/reports.ts';
 import type { Business } from '../core/types.ts';
 import { escapeHtml as esc } from '../http.ts';
 import type { Account } from './tenants.ts';
@@ -8,7 +9,7 @@ import type { Account } from './tenants.ts';
  * pages exist to sign in, connect the assistant, see where you stand and get
  * your data out. They share /site.css with the public site.
  */
-function shell(title: string, body: string, nonce: string, options: { signedIn?: boolean } = {}): string {
+function shell(title: string, body: string, nonce: string, options: { signedIn?: boolean; wide?: boolean } = {}): string {
   const right = options.signedIn
     ? `<form method="post" action="/app/logout"><button class="pill pill-outline" type="submit">Uitloggen</button></form>`
     : `<a class="pill pill-outline" href="/">Terug naar de site</a>`;
@@ -32,7 +33,7 @@ function shell(title: string, body: string, nonce: string, options: { signedIn?:
     <div class="hdr-actions">${right}</div>
   </div>
 </header>
-<main class="app">
+<main class="app${options.wide ? ' dash' : ''}">
 ${body}
 </main>
 </body>
@@ -155,6 +156,210 @@ const euro = (value: unknown) =>
   typeof value === 'number' ? `€ ${value.toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'onbekend';
 const day = (iso: string) => new Date(iso).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Amsterdam' });
 
+const money = (cents: number | null | undefined) =>
+  // `|| 0` turns -0 into 0, which would otherwise print as "€ -0,00".
+  typeof cents === 'number' ? `€\u00a0${(cents / 100 || 0).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'n.v.t.';
+const wholeEuros = (euros: number) => `€\u00a0${Math.abs(euros).toLocaleString('nl-NL')}`;
+const moment = (iso: string) =>
+  new Date(iso).toLocaleString('nl-NL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Amsterdam' });
+const table = (head: string[], rows: string[][], numeric: number[] = []) =>
+  `<div class="table-wrap"><table class="bk-table"><thead><tr>${head.map((h, i) => `<th${numeric.includes(i) ? ' class="num"' : ''}>${h}</th>`).join('')}</tr></thead>
+<tbody>${rows.map((row) => `<tr>${row.map((cell, i) => `<td data-label="${head[i]}"${numeric.includes(i) ? ' class="num"' : ''}>${cell}</td>`).join('')}</tr>`).join('\n')}</tbody></table></div>`;
+
+/**
+ * The pot for the Belastingdienst. The bank balance is typed on the page and
+ * never sent: Bookiz does not know it, and should not have to.
+ */
+function setAsideCard(books: Dashboard): string {
+  const reserve = books.set_aside;
+  const incomeTax = reserve.inkomstenbelasting_en_zvw_cents;
+  return `<div class="card accent reserve" id="opzij">
+  <span class="eyebrow">Opzij zetten voor belasting</span>
+  <p class="big">${money(reserve.totaal_cents)}</p>
+  <ul class="sums">
+    <li><span>Btw die je nog moet betalen</span><strong>${money(reserve.btw_cents)}</strong></li>
+    <li><span>Inkomstenbelasting en Zvw over ${reserve.year} tot nu toe (indicatie)</span><strong>${incomeTax === null ? 'nog niet te berekenen' : money(incomeTax)}</strong></li>
+    ${reserve.eerder_jaar ? `<li class="quiet"><span>Aanslag inkomstenbelasting over ${reserve.eerder_jaar} nog niet betaald? Houd dat bedrag ook apart: <a href="/app?jaar=${reserve.eerder_jaar}#ib">bekijk ${reserve.eerder_jaar}</a></span></li>` : ''}
+    ${reserve.btw_terug_cents > 0 ? `<li class="quiet"><span>Btw die je terugkrijgt (niet meegeteld tot het op je rekening staat)</span><strong>${money(reserve.btw_terug_cents)}</strong></li>` : ''}
+  </ul>
+  <label for="saldo">Wat staat er nu op je zakelijke rekening?</label>
+  <div class="saldo"><span aria-hidden="true">€</span><input class="field" id="saldo" inputmode="decimal" autocomplete="off" placeholder="bijvoorbeeld 4.250,00" data-reserve="${reserve.totaal_cents}"></div>
+  <p id="vrij" class="free" aria-live="polite">Vul je saldo in, dan zie je wat je vrij kunt besteden. Het bedrag blijft in je browser en wordt niet opgeslagen.</p>
+  <p class="quiet">Btw is nooit van jou: die int je voor de Belastingdienst. De inkomstenbelasting is een indicatie over de winst die tot nu toe geboekt is, alsof het jaar vandaag eindigt. Vroeg in het jaar vangen de heffingskortingen de eerste winst op; elke nieuwe factuur maakt dit bedrag hoger. Geen belastingadvies.</p>
+</div>`;
+}
+
+function vatSection(books: Dashboard): string {
+  const amount = (payable: number | null) =>
+    payable === null ? 'n.v.t.' : payable > 0 ? `${wholeEuros(payable)} betalen` : payable < 0 ? `${wholeEuros(payable)} terug` : '€ 0 (nihil)';
+  const rows = books.vat.map((row) => [
+    `<strong>${esc(row.period)}</strong>`,
+    `<span class="tag${row.status === 'te laat' ? ' late' : row.status.startsWith('aangegeven') ? ' ok' : ''}">${esc(row.status)}</span>`,
+    amount(row.payable),
+    esc(day(row.deadline)),
+  ]);
+  return `<h2>Btw</h2>
+${rows.length > 0 ? table(['Tijdvak', 'Status', 'Bedrag', 'Uiterlijk aangeven en betalen'], rows, [2]) : '<div class="card"><p>Nog geen btw-tijdvakken.</p></div>'}
+<p class="quiet">In hele euro's, zoals op het formulier in Mijn Belastingdienst Zakelijk. Bookiz dient niet zelf in en weet niet of je betaald hebt: een aangegeven tijdvak telt mee tot de betaaldatum. Vraag je assistent om de aangifte per rubriek, bijvoorbeeld: “Laat de btw-aangifte ${esc(books.vat[0]?.period ?? '')} zien.”</p>`;
+}
+
+function incomeTaxSection(books: Dashboard): string {
+  const tax = books.income_tax;
+  if (!tax.report) {
+    return `<h2 id="ib">Inkomstenbelasting ${books.year}</h2>\n<div class="card"><p>${esc(tax.unavailable ?? 'Nog niet te berekenen.')}</p></div>`;
+  }
+  const { report, estimate, facts } = tax;
+  const line = (label: string, cents: number) => `<tr><td>${label}</td><td class="num">${money(cents)}</td></tr>`;
+  // A deduction lowers the next line; on a loss the MKB-winstvrijstelling turns negative and adds back.
+  const less = (label: string, cents: number) =>
+    `<tr><td>${label}</td><td class="num">${cents > 0 ? `−\u00a0${money(cents)}` : cents < 0 ? `+\u00a0${money(-cents)}` : money(0)}</td></tr>`;
+  const steps = [
+    line('Omzet (excl. btw)', report.omzet_cents),
+    less('Aftrekbare kosten', report.aftrekbare_kosten_cents),
+    report.afschrijving_cents ? less('Afschrijvingen', report.afschrijving_cents) : '',
+    `<tr class="sum"><td>Winst</td><td class="num">${money(report.winst_cents)}</td></tr>`,
+    report.kia_cents ? less('Kleinschaligheidsinvesteringsaftrek', report.kia_cents) : '',
+    less('Zelfstandigenaftrek', report.zelfstandigenaftrek_cents),
+    report.startersaftrek_cents ? less('Startersaftrek', report.startersaftrek_cents) : '',
+    less('MKB-winstvrijstelling', report.mkb_winstvrijstelling_cents),
+    `<tr class="sum"><td>Belastbare winst</td><td class="num">${money(report.belastbare_winst_cents)}</td></tr>`,
+    estimate ? line('Inkomstenbelasting door je bedrijf (na heffingskortingen)', estimate.extra_inkomstenbelasting_cents) : '',
+    estimate ? line('Zvw-bijdrage', estimate.zvw_cents) : '',
+    tax.net_after_tax_cents !== null ? `<tr class="sum total"><td>Netto winst na belasting</td><td class="num">${money(tax.net_after_tax_cents)}</td></tr>` : '',
+  ].join('');
+  const wage = facts.wage_income_cents === null ? 'niet opgegeven, gerekend met € 0' : money(facts.wage_income_cents);
+  return `<h2 id="ib">Inkomstenbelasting ${books.year}</h2>
+<p class="quiet">${books.year < Number(books.today.slice(0, 4)) ? `Over heel ${books.year}` : `Tussenstand tot en met ${esc(day(books.today))}`}, berekend met de regels van de Belastingdienst voor ${books.year}. Zelfde opbouw als de aangifte: van winst naar belastbare winst, dan de belasting.</p>
+<div class="table-wrap"><table class="bk-table steps"><tbody>${steps}</tbody></table></div>
+<div class="card"><span class="eyebrow">Hiermee is gerekend</span><ul class="todo">
+  <li>Urencriterium gehaald: <strong>${facts.hours_criterion ? 'ja' : 'nee'}</strong></li>
+  <li>Startersaftrek: <strong>${facts.starter ? 'ja' : 'nee'}</strong></li>
+  <li>Loon uit een baan in ${books.year}: <strong>${esc(wage)}</strong></li>
+  ${(estimate?.assumptions ?? []).slice(0, 2).map((a) => `<li>${esc(a)}</li>`).join('')}
+  ${report.notes.map((note) => `<li>${esc(note)}</li>`).join('')}
+</ul>
+<p class="quiet">Klopt iets niet? Zeg het tegen je assistent, bijvoorbeeld: “Ik haal in ${books.year} het urencriterium” of “Mijn loon in ${books.year} is €&nbsp;30.000”.</p></div>`;
+}
+
+function korSection(books: Dashboard): string {
+  const { kor } = books;
+  const limit = kor.limit_cents;
+  const turnover = kor.turnover_cents;
+  const pct = limit && turnover !== null ? Math.min(100, Math.round((turnover / limit) * 100)) : null;
+  const bar = pct === null ? '' : `<div class="bk-meter${pct >= 80 ? ' warn' : ''}" role="img" aria-label="${pct}% van de KOR-grens"><span style="width:${pct}%"></span></div>`;
+  const where = `Omzet ${books.year}: <strong>${money(turnover)}</strong> van de grens van ${money(limit)} per kalenderjaar${pct === null ? '' : ` (${pct}%)`}.`;
+  const source = kor.source ? ` <a href="${esc(kor.source)}" rel="noopener">Bron: Belastingdienst</a>` : '';
+  const text = kor.active
+    ? `<p>Je gebruikt de kleineondernemersregeling sinds ${esc(day(kor.since as string))}. Je facturen hebben geen btw en je trekt geen btw af.</p>
+<p>${where}${pct !== null && pct >= 80 ? ' Let op: kom je erboven, dan vervalt de KOR vanaf de factuur waarmee je de grens passeert. Bookiz weigert die factuur en zegt het je.' : ''}</p>`
+    : `<p>Je gebruikt de kleineondernemersregeling niet${kor.until ? ` meer (gestopt op ${esc(day(kor.until))})` : ''}: je rekent btw en trekt btw af.</p>
+<p>${where}</p>`;
+  return `<h2>Kleineondernemersregeling (KOR)</h2>
+<div class="card">${text}${bar}<p class="quiet">De KOR is een keuze die je bij de Belastingdienst aanvraagt; Bookiz rekent met wat je hebt opgegeven.${source}</p></div>`;
+}
+
+function invoicesSection(books: Dashboard): string {
+  // Taken over from another package: shown, but counted there, as in omzet and btw.
+  const final = books.invoices.filter((invoice) => invoice.status !== 'concept' && !invoice.imported);
+  const imported = books.invoices.filter((invoice) => invoice.imported).length;
+  const rows = books.invoices.map((invoice) => [
+    invoice.number ? `<strong>${esc(invoice.number)}</strong>` : '<em>concept</em>',
+    esc(invoice.issue_date),
+    `${esc(invoice.customer)}${invoice.imported ? ' <span class="tag">overgenomen</span>' : ''}`,
+    money(invoice.net_cents),
+    money(invoice.vat_cents),
+    `<span class="tag${invoice.status === 'te laat' ? ' late' : invoice.status === 'betaald' ? ' ok' : ''}">${esc(invoice.status)}</span>`,
+  ]);
+  const net = final.reduce((total, invoice) => total + invoice.net_cents, 0);
+  const vat = final.reduce((total, invoice) => total + invoice.vat_cents, 0);
+  return `<h2>Inkomsten ${books.year}</h2>
+${rows.length > 0
+    ? `<p class="quiet">${final.length} definitieve ${final.length === 1 ? 'factuur' : 'facturen'}: ${money(net)} excl. btw, ${money(vat)} btw gefactureerd.${imported > 0 ? ` Daarnaast ${imported} overgenomen uit je vorige pakket; die telden daar al mee.` : ''}</p>
+${table(['Factuur', 'Datum', 'Klant', 'Excl. btw', 'Btw', 'Status'], rows, [3, 4])}`
+    : `<div class="card"><p>Nog geen facturen in ${books.year}. Zeg tegen je assistent: “Maak een factuur voor …”.</p></div>`}`;
+}
+
+function expensesSection(books: Dashboard): string {
+  const rows = books.expenses.map((expense) => [
+    `<strong>${esc(expense.ref)}</strong>`,
+    esc(expense.date),
+    `${esc(expense.vendor)}${expense.description ? `<br><small>${esc(expense.description)}</small>` : ''}`,
+    `${esc(expense.category)}${expense.paid_from === 'private' ? '<br><small>privé betaald</small>' : ''}`,
+    expense.kind === 'mileage' ? `${expense.km ?? 0} km` : money(expense.total_cents),
+    expense.kind === 'mileage' ? '' : money(expense.vat_cents),
+    expense.voided
+      ? '<span class="tag">geannuleerd</span>'
+      : `<span class="tag${expense.receipt === 'ontbreekt' ? ' late' : expense.receipt === 'bewaard' ? ' ok' : ''}">${esc(expense.receipt === 'n.v.t.' ? 'geen bon nodig' : `bon ${expense.receipt}`)}</span>`,
+  ]);
+  const tax = books.income_tax;
+  const perCategory =
+    tax.report && tax.report.kosten.length > 0
+      ? `<div class="card"><span class="eyebrow">Kosten per soort (excl. aftrekbare btw)</span><ul class="sums">${tax.report.kosten
+          .map((k) => `<li><span>${esc(k.label)}${k.deductible_cents !== k.cost_cents ? ` <small>(aftrekbaar ${money(k.deductible_cents)})</small>` : ''}</span><strong>${money(k.cost_cents)}</strong></li>`)
+          .join('')}${tax.report.afschrijvingen
+          .map((d) => `<li><span>Afschrijving ${esc(d.ref)} (${esc(d.description.slice(0, 40))})</span><strong>${money(d.this_year_cents)}</strong></li>`)
+          .join('')}</ul></div>`
+      : '';
+  const privatePaid =
+    books.private_paid_cents > 0
+      ? `<p class="quiet">Je hebt in ${books.year} ${money(books.private_paid_cents)} aan zakelijke kosten privé voorgeschoten. Dat mag je jezelf terugbetalen van de zakelijke rekening.</p>`
+      : '';
+  return `<h2>Uitgaven ${books.year}</h2>
+${rows.length > 0
+    ? `${table(['Nummer', 'Datum', 'Leverancier', 'Soort', 'Bedrag incl. btw', 'Btw', 'Bon'], rows, [4, 5])}${perCategory}${privatePaid}`
+    : `<div class="card"><p>Nog geen uitgaven in ${books.year}. Stuur je assistent een foto van een bon.</p></div>`}`;
+}
+
+function balanceSection(books: Dashboard): string {
+  const b = books.balance;
+  return `<h2>Balansposten die Bookiz kent</h2>
+<div class="card"><ul class="sums">
+  <li><span>Bedrijfsmiddelen (boekwaarde eind ${books.year})</span><strong>${money(b.book_value_cents)}</strong></li>
+  <li><span>Nog te ontvangen van klanten (${b.debtors_count} ${b.debtors_count === 1 ? 'factuur' : 'facturen'}, incl. btw)</span><strong>${money(b.debtors_cents)}</strong></li>
+  <li><span>Btw terug te krijgen</span><strong>${money(b.btw_back_cents)}</strong></li>
+  <li><span>Btw te betalen</span><strong>${money(b.btw_to_pay_cents)}</strong></li>
+</ul>
+<p class="quiet">Geen volledige balans: je banksaldo en wat je privé opneemt kent Bookiz niet. Die haal je uit je bankafschriften, of je boekhouder maakt de balans.</p></div>`;
+}
+
+function activitySection(books: Dashboard): string {
+  if (books.activity.length === 0) return '';
+  return `<h2>Wat je assistent deed</h2>
+<p class="quiet">De laatste wijzigingen in je administratie, nieuwste eerst. Alleen boekingen; vragen en overzichten staan hier niet.</p>
+<div class="card"><ul class="log">${books.activity
+    .map(
+      (entry) =>
+        `<li class="${entry.ok ? 'ok' : 'failed'}"><time datetime="${esc(entry.at)}">${esc(moment(entry.at))}</time> <strong>${esc(entry.action)}</strong>${entry.detail ? ` · ${esc(entry.detail)}` : ''} <span class="tag${entry.ok ? ' ok' : ' late'}">${esc(entry.outcome.slice(0, 140))}</span></li>`,
+    )
+    .join('')}</ul></div>`;
+}
+
+/** Everything about the books, on one page. */
+function booksSections(books: Dashboard): string {
+  const tax = books.income_tax;
+  const report = tax.report ?? null;
+  const years =
+    books.years.length > 1
+      ? `<nav class="years" aria-label="Jaar">${books.years
+          .map((year) => `<a href="/app?jaar=${year}"${year === books.year ? ' aria-current="page"' : ''}>${year}</a>`)
+          .join('')}</nav>`
+      : '';
+  return `${years}
+<div class="figures">
+  <div><strong>${money(report?.omzet_cents)}</strong><span>omzet ${books.year} (excl. btw)</span></div>
+  <div><strong>${money(report ? report.aftrekbare_kosten_cents + report.afschrijving_cents : null)}</strong><span>kosten ${books.year}</span></div>
+  <div><strong>${money(report?.winst_cents)}</strong><span>winst ${books.year}</span></div>
+  <div><strong>${money(books.balance.debtors_cents)}</strong><span>nog te ontvangen (${books.balance.debtors_count})</span></div>
+</div>
+${vatSection(books)}
+${incomeTaxSection(books)}
+${korSection(books)}
+${invoicesSection(books)}
+${expensesSection(books)}
+${balanceSection(books)}
+${activitySection(books)}`;
+}
+
 export function dashboardPage(
   nonce: string,
   options: {
@@ -173,6 +378,8 @@ export function dashboardPage(
     business: { details: Business | null; form: { values: BusinessFormValues; fixed: boolean } };
     /** Today in Dutch time, YYYY-MM-DD; picks the switch date the step-2 prompt suggests. */
     today: string;
+    /** The full picture of the books, once the business is set up. */
+    books?: Dashboard | undefined;
   },
 ): string {
   const { account, overview } = options;
@@ -204,7 +411,10 @@ export function dashboardPage(
 
   const isSetUp = overview.setup !== 'nog niet ingericht';
   const btw = overview.btw?.tussenstand_te_betalen;
-  const books = isSetUp
+  const todo = `<div class="card"><span class="eyebrow">Wat er nu te doen is</span><ul class="todo">${((overview.next_actions ?? []) as string[]).map((action) => `<li>${esc(action)}</li>`).join('')}</ul></div>`;
+  const books = isSetUp && options.books
+    ? `${todo}\n${setAsideCard(options.books)}\n${booksSections(options.books)}`
+    : isSetUp
     ? `<div class="figures">
   <div><strong>${btw === null || btw === undefined ? 'n.v.t.' : `€ ${btw}`}</strong><span>btw dit tijdvak (${esc(String(overview.btw?.current_period ?? ''))})</span></div>
   <div><strong>${euro(overview.invoices?.unpaid_total)}</strong><span>openstaande facturen (${overview.invoices?.unpaid_count ?? 0})</span></div>
@@ -278,7 +488,7 @@ ${connect}`
 ${chip}
 ${options.access ? '' : subscribe}
 ${steps}
-${onboarding ? '' : administration}
+${administration}
 ${receipts}
 ${later}
 ${grants}
@@ -295,6 +505,24 @@ ${options.years
 <p class="quiet"><strong>Als back-up of om te vertrekken:</strong> alles van één jaar in één bestand, met aangiftes en het jaaroverzicht. Bewaar het; je moet je administratie zeven jaar kunnen tonen.</p>
 <div class="choice">${options.years.map((year) => `<a class="plan-btn outline" href="/app/export?year=${year}">Volledige export ${year} (JSON)</a>`).join('')}</div>`}
 <script nonce="${nonce}">
+const saldo = document.getElementById('saldo');
+saldo?.addEventListener('input', () => {
+  const out = document.getElementById('vrij');
+  // Dutch notation: dots group thousands, a comma marks the cents.
+  const typed = saldo.value.replace(/[€\s.]/g, '').replace(',', '.');
+  const cents = Math.round(Number(typed) * 100);
+  const format = (c) => '€ ' + (c / 100).toLocaleString('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (typed === '' || !Number.isFinite(cents)) {
+    out.textContent = 'Vul je saldo in, dan zie je wat je vrij kunt besteden. Het bedrag blijft in je browser en wordt niet opgeslagen.';
+    out.classList.remove('short');
+    return;
+  }
+  const free = cents - Number(saldo.dataset.reserve);
+  out.textContent = free >= 0
+    ? 'Na deze reserve vrij (tussenstand): ' + format(free) + '. De rest laat je staan voor de Belastingdienst.'
+    : 'Je komt ' + format(-free) + ' tekort om alle belasting te betalen. Neem voorlopig niets op.';
+  out.classList.toggle('short', free < 0);
+});
 for (const button of document.querySelectorAll('[data-copy]')) {
   button.addEventListener('click', async () => {
     try {
@@ -306,7 +534,7 @@ for (const button of document.querySelectorAll('[data-copy]')) {
   });
 }
 </script>`;
-  return shell('Mijn Bookiz', page, nonce, { signedIn: true });
+  return shell('Mijn Bookiz', page, nonce, { signedIn: true, wide: Boolean(options.books) });
 }
 
 /** The first day of a btw quarter on or after `today` (YYYY-MM-DD): a clean date to switch packages. */

@@ -120,7 +120,7 @@ export function createServer(ctx: Ctx): McpServer {
     {
       title: 'Overzicht',
       description:
-        'The state of the books right now: open btw periods and deadlines, unpaid and overdue invoices, expenses without a receipt, profit this year, an indication of what to set aside for tax, and a list of next actions. Call this first. It also prepares a draft for any recurring invoice that has come due; it never finalizes or sends anything.',
+        'The state of the books right now: open btw periods and deadlines, unpaid and overdue invoices, expenses without a receipt, profit this year, what to set aside (btw of every period not yet filed or paid, plus an indication of income tax and Zvw: the same figure the owner sees on the Cloud dashboard), and a list of next actions. Call this first. It also prepares a draft for any recurring invoice that has come due; it never finalizes or sends anything.',
       input: {},
       housekeeping: true,
     },
