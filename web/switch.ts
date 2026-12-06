@@ -32,7 +32,7 @@ export const switchFaq = (facts: SwitchFacts): [string, string][] => [
   ],
   [
     'Kan ik overstappen vanuit Moneybird?',
-    'Ja. Moneybird heeft een eigen MCP-koppeling voor AI-assistenten. Koppel je assistent aan Moneybird en aan Bookiz, en vraag hem je klanten en openstaande facturen over te zetten. Hoe je een back-up maakt en wat er na opzeggen gebeurt, staat in de gids over overstappen van Moneybird.',
+    'Overstappen kan per 1 januari of per kwartaal. Je oude jaren bewaar je als export uit Moneybird; je nieuwe jaar begint schoon in Bookiz. Hoe je een back-up maakt en wat er na opzeggen gebeurt, staat in de gids over overstappen van Moneybird.',
   ],
   [
     'Wat kost overstappen naar Bookiz?',
@@ -77,16 +77,17 @@ export function switchBody(facts: SwitchFacts, esc: Esc): string {
     <li><strong>Exporteer je oude administratie.</strong> Alle facturen en bonnen als bestand, plus je overzichten en btw-aangiftes. Bewaar dit ${facts.retentionYears} jaar; zonder export mag je je oude pakket niet opzeggen.</li>
     <li><strong>Doe je laatste btw-aangifte vanuit je oude pakket.</strong> Over het kwartaal vóór je overstap.</li>
     <li><strong>Schrijf op wat doorloopt.</strong> Welke facturen zijn nog niet betaald, welke bedrijfsmiddelen schrijf je nog af en tegen welke boekwaarde, wat is je laatste factuurnummer, en doe je mee aan de kleineondernemersregeling?</li>
-    <li><strong>Koppel je assistent aan Bookiz en zeg dat je overstapt.</strong> Bijvoorbeeld: “Ik stap per 1 april over vanuit mijn oude boekhoudpakket. Neem mijn klanten, openstaande facturen en bedrijfsmiddelen over.” Bookiz vraagt om de bedragen en schat niets.</li>
+    <li><strong>Koppel je assistent aan Bookiz en zeg dat je overstapt.</strong> Geef op wat doorloopt: je onbetaalde facturen, je bedrijfsmiddelen en je laatste factuurnummer. Bookiz vraagt om de bedragen en schat niets.</li>
     <li><strong>Controleer en zeg dan pas op.</strong> Het openstaande bedrag in Bookiz moet gelijk zijn aan dat in je oude pakket.</li>
   </ol>
 
-  <h2>Wat Bookiz overneemt en wat niet</h2>
+  <h2>Wat doorloopt en wat niet</h2>
+  <p>Wat doorloopt, geef je in Bookiz op. Dat is nog niet getest op een echte export uit een ander pakket; controleer daarom na de overstap het openstaande bedrag.</p>
   <table class="rules">
     <thead><tr><th scope="col">Onderdeel</th><th scope="col">Gaat mee</th><th scope="col">Hoe</th></tr></thead>
     <tbody>
       <tr><th scope="row">Klanten</th><td class="value">Ja</td><td>Naam, adres, e-mail en btw-nummer.</td></tr>
-      <tr><th scope="row">Onbetaalde facturen</th><td class="value">Ja</td><td>Met hun oorspronkelijke nummer. Ze tellen niet opnieuw mee voor omzet en btw; je registreert alleen nog de betaling.</td></tr>
+      <tr><th scope="row">Onbetaalde facturen</th><td class="value">Ja</td><td>Je geeft ze op met hun oorspronkelijke nummer. Ze tellen niet opnieuw mee voor omzet en btw; je registreert alleen nog de betaling.</td></tr>
       <tr><th scope="row">Bedrijfsmiddelen</th><td class="value">Ja</td><td>Tegen de boekwaarde op de overstapdatum, met de resterende jaren. De afschrijving loopt gewoon door.</td></tr>
       <tr><th scope="row">Factuurnummering</th><td class="value">Ja</td><td>Bij een overstap midden in het jaar telt Bookiz door vanaf je laatste nummer.</td></tr>
       <tr><th scope="row">Kleineondernemersregeling</th><td class="value">Ja</td><td>Je geeft de startdatum op; facturen gaan zonder btw de deur uit.</td></tr>
@@ -96,11 +97,11 @@ export function switchBody(facts: SwitchFacts, esc: Esc): string {
   </table>
 
   <h2>Overstappen vanuit Moneybird</h2>
-  <p>Moneybird heeft een eigen MCP-koppeling voor AI-assistenten. Koppel je assistent aan beide, dan kan hij je klanten en je onbetaalde facturen in Moneybird opzoeken en in Bookiz vastleggen. Let op: na de einddatum van je abonnement verwijdert Moneybird je administratie na veertien dagen. Maak dus eerst een back-up. Alle stappen staan in <a href="/overstappen/moneybird/">Moneybird opzeggen en overstappen</a>.</p>
-  <p>De overstapfunctie van Bookiz is nieuw. Vergelijk na afloop het openstaande bedrag en de boekwaarde van je bedrijfsmiddelen met de cijfers in je oude pakket, en meld het als er iets niet klopt.</p>
+  <p>Stap over per 1 januari of per kwartaal. Je oude jaren bewaar je als export uit Moneybird; je nieuwe jaar begint schoon in Bookiz. Let op: na de einddatum van je abonnement verwijdert Moneybird je administratie na veertien dagen. Maak dus eerst een back-up. Alle stappen staan in <a href="/overstappen/moneybird/">Moneybird opzeggen en overstappen</a>; wat Moneybird per jaar kost, staat in <a href="/moneybird-kosten/">wat kost Moneybird</a>.</p>
+  <p>De overstapfunctie van Bookiz is nieuw en nog niet getest op een echte export uit Moneybird. Vergelijk na afloop het openstaande bedrag en de boekwaarde van je bedrijfsmiddelen met de cijfers in je oude pakket, en meld het als er iets niet klopt.</p>
 
   <h2>Overstappen van Jortt, e-Boekhouden, Rompslomp of een spreadsheet</h2>
-  <p>Het werkt hetzelfde als vanuit Moneybird. Zoek in de kennisbank van je pakket hoe je per boekjaar exporteert, en bewaar die export ${facts.retentionYears} jaar. Haal daarna uit je pakket wat doorloopt: je klanten, je onbetaalde facturen met hun nummer en bedrag, je bedrijfsmiddelen met hun boekwaarde en je laatste factuurnummer. Houd je je boekhouding in een spreadsheet bij, dan staat alles daar al: lees het voor aan je assistent of geef hem het bestand.</p>
+  <p>Het werkt hetzelfde als vanuit Moneybird. Zoek in de kennisbank van je pakket hoe je per boekjaar exporteert, en bewaar die export ${facts.retentionYears} jaar. Haal daarna uit je pakket wat doorloopt: je onbetaalde facturen met hun nummer en bedrag, je bedrijfsmiddelen met hun boekwaarde en je laatste factuurnummer. Houd je je boekhouding in een spreadsheet bij, dan staat alles daar al. Twijfel je tussen pakketten, lees dan <a href="/alternatief/jortt/">Jortt of Bookiz</a> of <a href="/alternatief/e-boekhouden/">e-Boekhouden.nl of Bookiz</a>.</p>
 
   <h2>Bronnen</h2>
   ${sourceList([SOURCES.btwDeadlines, SOURCES.ibDeadline, SOURCES.moneybirdOpzeggen], esc)}

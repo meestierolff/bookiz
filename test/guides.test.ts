@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { moneybirdBody, moneybirdFaq } from '../web/guides.ts';
+import { PRICES_CHECKED_ON } from '../web/sources.ts';
 
 const root = new URL('../', import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8');
@@ -29,14 +30,17 @@ test('Moneybird: server-HTML, auteurschap en lastmod blijven onderling consisten
   assert.equal(article.author['@type'], 'Person');
   assert.equal(article.author.name, 'Mees Tierolff');
   assert.equal(article.datePublished, '2026-11-17');
-  assert.equal(article.dateModified, '2026-11-23');
-  assert.match(html, /datetime="2026-11-23">23 november 2026/);
+  // The guide is dated by the last price check: competitors.json.
+  assert.equal(article.dateModified, PRICES_CHECKED_ON);
+  const shown = new Date(`${PRICES_CHECKED_ON}T12:00:00Z`).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
+  assert.ok(html.includes(`datetime="${PRICES_CHECKED_ON}">${shown}`));
   assert.equal(schemas.find((s) => s['@type'] === 'FAQPage').mainEntity.length, 5);
   const sitemap = read('web/dist/sitemap.xml');
-  assert.match(sitemap, /moneybird\/<\/loc><lastmod>2026-11-23<\/lastmod>/);
-  for (const slug of ['overstappen', 'jaarafsluiting', 'goedkoop-boekhoudprogramma-zzp']) {
-    assert.match(sitemap, new RegExp(`${slug}/</loc><lastmod>2026-11-17</lastmod>`));
-  }
+  assert.ok(sitemap.includes(`moneybird/</loc><lastmod>${PRICES_CHECKED_ON}</lastmod>`));
+  // A page's date moves only when the page changed: the December rebuild touched these two.
+  assert.match(sitemap, /jaarafsluiting\/<\/loc><lastmod>2026-11-17<\/lastmod>/);
+  assert.match(sitemap, /boekiehouder.nl\/overstappen\/<\/loc><lastmod>2026-12-05<\/lastmod>/);
+  assert.ok(sitemap.includes(`goedkoop-boekhoudprogramma-zzp/</loc><lastmod>${PRICES_CHECKED_ON}</lastmod>`));
   for (const slug of ['', 'jaarafsluiting/', 'goedkoop-boekhoudprogramma-zzp/', 'overstappen/']) {
     const content = read(`web/dist/${slug}index.html`).split('<main')[1]?.split('</main>')[0] ?? '';
     assert.match(content, /href="\/overstappen\/moneybird\/"/);

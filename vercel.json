@@ -57,7 +57,7 @@
     },
     {
       "source": "/beste-boekhoudprogramma-zzp",
-      "destination": "https://boekiehouder.nl/",
+      "destination": "https://boekiehouder.nl/vergelijken/",
       "permanent": true
     },
     {
@@ -106,8 +106,18 @@
       "permanent": true
     },
     {
-      "source": "/:brand(jortt|e-boekhouden|financible)-alternatief",
+      "source": "/:brand(jortt|e-boekhouden)-alternatief",
+      "destination": "https://boekiehouder.nl/alternatief/:brand/",
+      "permanent": true
+    },
+    {
+      "source": "/financible-alternatief",
       "destination": "https://boekiehouder.nl/overstappen/",
+      "permanent": true
+    },
+    {
+      "source": "/:page(belastingregels-2026|overstappen|overstappen/moneybird|goedkoop-boekhoudprogramma-zzp|jaarafsluiting|privacy|voorwaarden|vergelijken|moneybird-kosten|alternatief/jortt|alternatief/e-boekhouden|claude)",
+      "destination": "https://boekiehouder.nl/:page/",
       "permanent": true
     },
     {

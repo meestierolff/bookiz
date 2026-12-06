@@ -7,8 +7,10 @@
 <h1 align="center">Bookiz</h1>
 
 <p align="center">
-  <strong>Bookkeeping for Dutch sole proprietors who send few invoices.</strong><br>
-  You talk to the AI assistant you already use. Bookiz keeps the books, under tax rules you can read.
+  <strong>Bookkeeping for those few invoices. In the chat you already have open.</strong><br>
+  For Dutch sole proprietors: tell Claude what happened, and Bookiz drafts the invoice, books the receipt
+  and prepares your VAT return box by box, every rule with its source at the Belastingdienst.<br>
+  <a href="https://boekiehouder.nl/claude/?utm_source=github">Connect Bookiz to Claude</a>
 </p>
 
 <p align="center">
@@ -32,10 +34,12 @@
   <img src="docs/hero.png" alt="Bookiz: boekhouden voor wie weinig factureert" width="820">
 </p>
 
-> **Nederlands, kort:** Bookiz is open-source boekhouding voor eenmanszaken met
-> weinig facturen. Je regelt facturen, bonnen en je btw-aangifte door met je
-> eigen AI-assistent te praten. Elke belastingregel staat in deze repository,
-> met de pagina van de Belastingdienst waar hij vandaan komt.
+> **Nederlands, kort:** boekhouden voor die paar factuurtjes, in de chat die je
+> al open hebt. Bookiz is open-source boekhouding voor eenmanszaken met weinig
+> facturen: je zegt in Claude wat er gebeurde, en Bookiz maakt de factuur, boekt
+> de bon en zet je btw-aangifte per rubriek klaar. Elke belastingregel staat in
+> deze repository, met de pagina van de Belastingdienst waar hij vandaan komt.
+> [Zo koppel je Bookiz aan Claude](https://boekiehouder.nl/claude/?utm_source=github).
 
 ## Why this exists
 
