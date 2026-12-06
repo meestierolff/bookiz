@@ -1,11 +1,31 @@
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type RuleKey, type RuleSet, rulesFor } from '../src/rules.ts';
-import { landingBody, landingData, landingFaq } from './landing.ts';
+import { bankAndFilingAdvice, type BookizFacts, comparisonTable, rangeSentence, rows } from './compare.ts';
+import { type LandingInput, landingBody, landingData, landingFaq } from './landing.ts';
 import { type Company, privacy, terms, who } from './legal.ts';
 import { costBody, costFaq, type MoneybirdFacts, moneybirdBody, moneybirdFaq, yearEndBody } from './guides.ts';
-import { CHECKED_ON, DEADLINES, PRICES_CHECKED_ON } from './sources.ts';
+import {
+  ALTERNATIVES,
+  alternativeBody,
+  alternativeFaq,
+  alternativeDescription,
+  alternativeLead,
+  alternativeName,
+  claudeBody,
+  claudeFaq,
+  claudeLead,
+  compareBody,
+  compareFaq,
+  compareLead,
+  moneybirdCostBody,
+  moneybirdCostDescription,
+  moneybirdCostFaq,
+  moneybirdCostLead,
+  type PageFacts,
+} from './pages.ts';
+import { CHECKED_ON, COMPETITORS, DEADLINES, plan, PRICES_CHECKED_ON } from './sources.ts';
 import { switchBody, switchFaq, type SwitchFacts } from './switch.ts';
 
 /**
@@ -15,7 +35,8 @@ import { switchBody, switchFaq, type SwitchFacts } from './switch.ts';
  */
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
-const dist = join(here, 'dist');
+// An optional argument builds elsewhere, so tests running in parallel do not share one folder.
+const dist = process.argv[2] ? resolve(process.argv[2]) : join(here, 'dist');
 const site = JSON.parse(readFileSync(join(here, 'site.json'), 'utf8')) as {
   site_url: string;
   repo_url: string;
@@ -58,8 +79,8 @@ function header(onHome: boolean): string {
   <div class="hdr-row">
     <a class="brand" href="${onHome ? '#top' : '/'}"><img src="/logo.png" alt="" width="30" height="30"><span>Bookiz</span></a>
     <nav aria-label="Hoofdmenu">
-      <a href="${at('agents')}">Agents</a>
-      <a href="${at('live')}">Demo</a>
+      <a href="${at('zo-werkt-het')}">Hoe het werkt</a>
+      <a href="/vergelijken/">Vergelijken</a>
       <a href="${at('voorwie')}">Voor wie</a>
       <a href="/overstappen/">Overstappen</a>
       <a href="${at('prijzen')}">Prijzen</a>
@@ -68,7 +89,7 @@ function header(onHome: boolean): string {
     </nav>
     <div class="hdr-actions">
       <a class="pill pill-outline" href="${esc(site.repo_url)}">${GITHUB_ICON}GitHub</a>
-      ${site.cloud.open ? '<a class="pill pill-orange" href="/app">Start gratis <span class="raquo">»</span></a>' : `<a class="pill pill-orange" href="${at('prijzen')}">Begin voor € 0 <span class="raquo">»</span></a>`}
+      ${site.cloud.open ? `<a class="pill pill-orange" href="/app">Start ${site.cloud.trial_days} dagen gratis <span class="raquo">»</span></a>` : `<a class="pill pill-orange" href="${at('prijzen')}">Begin voor € 0 <span class="raquo">»</span></a>`}
     </div>
   </div>
 </header>`;
@@ -93,7 +114,8 @@ function footer(onHome: boolean): string {
         <p>Boekhouding voor eenmanszaken met weinig facturen. Je praat met je assistent, Bookiz houdt de boeken bij.</p>
       </div>
       <div class="ftr-cols">
-        <div><h3>Product</h3><a href="${at('agents')}">Agents</a><a href="${at('live')}">Demo</a><a href="${at('prijzen')}">Prijzen</a><a href="/goedkoop-boekhoudprogramma-zzp/">Wat het kost</a></div>
+        <div><h3>Product</h3><a href="${at('zo-werkt-het')}">Hoe het werkt</a><a href="${at('live')}">Voorbeeld</a><a href="${at('prijzen')}">Prijzen</a><a href="/goedkoop-boekhoudprogramma-zzp/">Wat het kost</a><a href="/claude/">Boekhouden met Claude</a></div>
+        <div><h3>Vergelijken</h3><a href="/vergelijken/">Alle pakketten</a><a href="/moneybird-kosten/">Wat Moneybird kost</a><a href="/alternatief/jortt/">Jortt of Bookiz</a><a href="/alternatief/e-boekhouden/">e-Boekhouden of Bookiz</a></div>
         <div><h3>Overstappen</h3><a href="/overstappen/">Wanneer en hoe</a><a href="/overstappen/moneybird/">Van Moneybird</a><a href="/jaarafsluiting/">Jaarafsluiting</a></div>
         <div><h3>Open source</h3><a href="${esc(site.repo_url)}">GitHub</a><a href="/belastingregels-${YEAR}/">Belastingregels ${YEAR}</a><a href="${esc(site.repo_url)}/issues">Fout melden</a></div>
         <div><h3>Bookiz</h3><a href="${at('founder')}">Over de maker</a><a href="${at('faq')}">FAQ</a><a href="/privacy/">Privacy</a><a href="/voorwaarden/">Voorwaarden</a></div>
@@ -108,9 +130,19 @@ function footer(onHome: boolean): string {
 </footer>`;
 }
 
-function page(options: { path: string; title: string; description: string; body: string; jsonLd?: unknown[]; data?: string }): string {
+type ShareImage = { src: string; alt: string };
+const SITE_SHARE: ShareImage = { src: '/og.png', alt: 'Bookiz: boekhouden voor zzp’ers met weinig facturen, in de chat met Claude' };
+
+/** A page gets its own share image when web/assets/og/<path with dashes>.png exists (made with landing/og-template.html). */
+function shareImage(path: string, h1: string): ShareImage {
+  const name = path.replace(/^\/|\/$/g, '').replace(/\//g, '-');
+  return name && existsSync(join(here, 'assets', 'og', `${name}.png`)) ? { src: `/og/${name}.png`, alt: `Bookiz: ${h1}` } : SITE_SHARE;
+}
+
+function page(options: { path: string; title: string; description: string; body: string; jsonLd?: unknown[]; data?: string; share?: ShareImage }): string {
   const url = `${site.site_url}${options.path}`;
   const onHome = options.path === '/';
+  const share = options.share ?? SITE_SHARE;
   return `<!doctype html>
 <html lang="nl">
 <head>
@@ -124,10 +156,10 @@ function page(options: { path: string; title: string; description: string; body:
 <meta property="og:title" content="${esc(options.title)}">
 <meta property="og:description" content="${esc(options.description)}">
 <meta property="og:url" content="${esc(url)}">
-<meta property="og:image" content="${site.site_url}/og.png">
+<meta property="og:image" content="${site.site_url}${share.src}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Bookiz: boekhouden voor zzp’ers met weinig facturen, via je eigen AI-assistent">
+<meta property="og:image:alt" content="${esc(share.alt)}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
@@ -150,25 +182,56 @@ ${footer(onHome)}
 `;
 }
 
+/** The facts every comparison needs: Bookiz from site.json, the rest from competitors.json. */
+const bookizFacts: BookizFacts = {
+  cloudYear: site.cloud.price_year_excl,
+  cloudYearIncl: inclVat(site.cloud.price_year_excl),
+  trialDays: site.cloud.trial_days,
+  repoUrl: site.repo_url,
+  siteUrl: site.site_url,
+};
+const comparison = rows(COMPETITORS, bookizFacts);
+
+/** Before 1 January the page points to switching; in January to the Q4 return. Static, so it follows the build date. */
+function season(today = new Date()): LandingInput['season'] {
+  const month = today.getMonth();
+  if (month >= 10) return 'switch';
+  if (month === 0) return 'q4';
+  return null;
+}
+
 function home(): string {
-  const body = landingBody({
+  const korRule = cited('kor_omzetgrens');
+  const eboekhouden = comparison.find((row) => row.id === 'eboekhouden-zzp');
+  if (!eboekhouden) throw new Error('the homepage FAQ needs eboekhouden-zzp in the comparison');
+  const jorttMkb = plan('jortt-mkb');
+  const input: LandingInput = {
     esc,
     euro,
     repoUrl: site.repo_url,
     contactEmail: site.contact_email,
-    cloud: { open: site.cloud.open, priceYear: site.cloud.price_year_excl, trialDays: site.cloud.trial_days },
+    cloud: { open: site.cloud.open, priceYear: site.cloud.price_year_excl, priceYearIncl: inclVat(site.cloud.price_year_excl), trialDays: site.cloud.trial_days },
     dfy: { price: site.dfy.price_year_excl, founding: site.dfy.founding_price_year_excl, seats: site.dfy.founding_seats, open: site.dfy.open },
     rulesYear: YEAR,
-    zelfstandigenaftrek: rules.rules.zelfstandigenaftrek?.value ?? 0,
-    korLimit: rules.rules.kor_omzetgrens.value,
-  });
+    rulesCount: Object.keys(rules.rules).length,
+    rulesCheckedOn: rules.checked_on,
+    korLimit: korRule.value,
+    showcase: { key: 'kor_omzetgrens', title: korRule.title, value: ruleValue('kor_omzetgrens'), quote: korRule.quote, source: korRule.source },
+    q4Deadline: DEADLINES.q4,
+    vatHigh: cited('btw_tarief_hoog').value,
+    deductiblePct: cited('beperkt_aftrekbaar_pct').value,
+    comparison,
+    eboekhouden,
+    jorttMcp: { name: `jortt ${jorttMkb.plan}`, year: Math.round((jorttMkb.month_on_year as number) * 12 * 100) / 100, monthOnYear: jorttMkb.month_on_year as number },
+    season: season(),
+  };
+  const body = landingBody(input);
   return page({
     path: '/',
-    title: 'Bookiz: boekhouden voor zzp’ers met weinig facturen',
-    description:
-      'Open-source boekhouding voor eenmanszaken met weinig facturen. Facturen, bonnen en btw-aangifte regel je in een chat met je eigen AI-assistent. Gratis zelf te hosten.',
+    title: 'Boekhoudprogramma voor zzp’ers met weinig facturen | Bookiz',
+    description: `Zeg in Claude wat er gebeurde. Bookiz maakt je factuur, boekt je bon en zet je btw-aangifte klaar. ${euro(site.cloud.price_year_excl)} per jaar, ${site.cloud.trial_days} dagen gratis. Elke regel met bron.`,
     body,
-    data: landingData(),
+    data: landingData(input),
     jsonLd: [
       { '@context': 'https://schema.org', ...ORGANIZATION },
       {
@@ -187,7 +250,7 @@ function home(): string {
         applicationCategory: 'BusinessApplication',
         operatingSystem: 'Any',
         inLanguage: 'nl',
-        description: 'Open-source boekhouding voor Nederlandse eenmanszaken met weinig facturen, te bedienen via een AI-assistent met MCP.',
+        description: 'Open-source boekhouding voor Nederlandse eenmanszaken met weinig facturen, te bedienen vanuit Claude als connector (MCP).',
         offers: [
           { '@type': 'Offer', name: 'Self-host', price: '0', priceCurrency: 'EUR' },
           { '@type': 'Offer', name: 'Cloud', price: String(site.cloud.price_year_excl), priceCurrency: 'EUR', description: 'Per jaar, exclusief btw' },
@@ -208,7 +271,7 @@ function home(): string {
       {
         '@context': 'https://schema.org',
         '@type': 'FAQPage',
-        mainEntity: landingFaq.map(([question, answer]) => ({
+        mainEntity: landingFaq(input).map(([question, answer]) => ({
           '@type': 'Question',
           name: question,
           acceptedAnswer: { '@type': 'Answer', text: answer },
@@ -233,7 +296,7 @@ function rulesPage(): string {
   return page({
     path: `/belastingregels-${YEAR}/`,
     title: `Belastingregels ${YEAR} voor eenmanszaken, met bron | Bookiz`,
-    description: `De bedragen van ${YEAR} voor zzp’ers en eenmanszaken: KOR-grens, zelfstandigenaftrek, MKB-winstvrijstelling, KIA en meer, elk met het citaat van de Belastingdienst.`,
+    description: `De bedragen van ${YEAR} voor zzp’ers en eenmanszaken: KOR-grens, zelfstandigenaftrek, MKB-winstvrijstelling, KIA en meer, met citaat van de Belastingdienst.`,
     body: `<main class="doc">
   <h1>Belastingregels ${YEAR} voor eenmanszaken</h1>
   <p class="lead">Dit zijn de ${Object.keys(rules.rules).length} regels waarmee Bookiz voor ${YEAR} rekent. Bij elke regel staat de zin van de Belastingdienst waar het bedrag uit komt. Voor het laatst met de bron vergeleken op ${dutchDate(rules.checked_on)}.</p>
@@ -297,6 +360,7 @@ function guidePage(options: {
     path: options.path,
     title: options.title,
     description: options.description,
+    share: shareImage(options.path, options.h1),
     body: `<main class="doc prose">
   <nav class="crumbs" aria-label="Kruimelpad">${crumbs}</nav>
   <h1>${esc(options.h1)}</h1>
@@ -364,6 +428,16 @@ function cited<K extends RuleKey>(key: K): NonNullable<RuleSet['rules'][K]> {
 const kiaTable = cited('kia').value as { to: number; kind: string }[];
 const KIA_FROM = (kiaTable.find((band) => band.kind === 'none')?.to ?? 0);
 
+/** First published with the December 2026 rebuild (landing/). */
+const PUBLISHED_COMPARISONS = '2026-12-05';
+const AUTHOR = { name: 'Mees Tierolff', url: `${site.site_url}/#founder` };
+const pageFacts: PageFacts = {
+  ...bookizFacts,
+  retentionYears: rules.rules.bewaarplicht_jaren.value,
+  rulesYear: YEAR,
+  korLimit: rules.rules.kor_omzetgrens.value,
+};
+
 const extraPages: Record<string, string> = {
   privacy: legalPage(
     '/privacy/',
@@ -376,12 +450,13 @@ const extraPages: Record<string, string> = {
     const facts: SwitchFacts = { retentionYears: rules.rules.bewaarplicht_jaren.value, cloudPrice: site.cloud.price_year_excl, repoUrl: site.repo_url };
     return guidePage({
       path: '/overstappen/',
-      title: 'Overstappen van boekhoudprogramma: per 1 januari of per kwartaal | Bookiz',
+      title: 'Overstappen van boekhoudprogramma: wanneer en hoe | Bookiz',
       description:
-        'Wanneer stap je als zzp’er het makkelijkst over van boekhoudpakket? Per 1 januari, of in het voorjaar per 1 april. Wat je meeneemt en hoe het in vijf stappen gaat.',
+        'Wanneer stap je als zzp’er het makkelijkst over van boekhoudpakket? Per 1 januari, of per 1 april. Wat je meeneemt en hoe het in vijf stappen gaat.',
       h1: 'Overstappen van boekhoudprogramma',
       lead: 'Voor zzp’ers en eenmanszaken met een kleine administratie. Het beste moment is 1 januari, het op één na beste het begin van een btw-kwartaal, zoals 1 april. Wat neem je mee, wat laat je achter, en in welke volgorde.',
       body: switchBody(facts, esc),
+      checkedOn: PUBLISHED_COMPARISONS,
       crumbs: [['Overstappen', '/overstappen/']],
       faqs: switchFaq(facts),
       extraJsonLd: [
@@ -394,7 +469,7 @@ const extraPages: Record<string, string> = {
             'Exporteer je oude administratie en bewaar die zeven jaar.',
             'Doe je laatste btw-aangifte vanuit je oude pakket.',
             'Schrijf op welke facturen nog openstaan, welke bedrijfsmiddelen je nog afschrijft en wat je laatste factuurnummer is.',
-            'Koppel je assistent aan Bookiz en laat je klanten, openstaande facturen en bedrijfsmiddelen overnemen.',
+            'Koppel je assistent aan Bookiz en geef op wat doorloopt: onbetaalde facturen, bedrijfsmiddelen en je laatste factuurnummer.',
             'Controleer het openstaande bedrag en zeg dan pas je oude pakket op.',
           ].map((text, index) => ({ '@type': 'HowToStep', position: index + 1, text })),
         },
@@ -414,7 +489,7 @@ const extraPages: Record<string, string> = {
       path: '/overstappen/moneybird/',
       title: 'Moneybird opzeggen: zo bewaar je je administratie | Bookiz',
       description:
-        'Moneybird opzeggen gaat via Instellingen, Abonnement, Huidig pakket. Maak eerst een back-up: 14 dagen na de einddatum is alles weg. Met kosten en overstapplan.',
+        'Moneybird opzeggen gaat via Instellingen, Abonnement, Huidig pakket. Maak eerst een back-up: 14 dagen na de einddatum is alles weg. Met een overstapplan.',
       h1: 'Moneybird opzeggen en overstappen',
       lead: 'Moneybird opzeggen doe je op een computer via Instellingen › Abonnement › Huidig pakket, met de knop Abonnement opzeggen. Maak eerst een back-up, want 14 dagen na de einddatum verwijdert Moneybird je administratie. Via de app of per e-mail opzeggen kan niet.',
       leadAdvice: 'Ons advies als je overstapt: kies 1 januari als overstapdatum, doe in januari je laatste btw-aangifte nog uit Moneybird, en zeg pas daarna op. Wil je je oude jaren in Moneybird kunnen blijven inzien, kies dan Compact in plaats van opzeggen.',
@@ -444,9 +519,15 @@ const extraPages: Record<string, string> = {
         trialDays: site.cloud.trial_days,
         dfy: site.dfy.open ? { year: euro(site.dfy.founding_price_year_excl), yearIncl: euro(inclVat(site.dfy.founding_price_year_excl)) } : null,
         repoUrl: site.repo_url,
+        comparison: `<h2>Wat Bookiz kost naast andere pakketten</h2>
+  <p>${esc(rangeSentence(comparison, site.cloud.price_year_excl))}</p>
+  ${comparisonTable(comparison, esc, 'Boekhoudprogramma’s voor zzp’ers met weinig facturen, per jaar')}
+  <p>${esc(bankAndFilingAdvice(comparison))} Uitleg per pakket staat op <a href="/vergelijken/">boekhoudprogramma’s vergeleken</a>.</p>`,
       },
       esc,
     ),
+    pricesCheckedOn: PRICES_CHECKED_ON,
+    checkedOn: PRICES_CHECKED_ON,
     crumbs: [['Wat het kost', '/goedkoop-boekhoudprogramma-zzp/']],
     faqs: costFaq({
       cloudYear: euro(site.cloud.price_year_excl),
@@ -455,12 +536,13 @@ const extraPages: Record<string, string> = {
       trialDays: site.cloud.trial_days,
       dfy: null,
       repoUrl: site.repo_url,
+      comparison: '',
     }),
   }),
   jaarafsluiting: guidePage({
     path: '/jaarafsluiting/',
-    title: `Jaarafsluiting voor zzp’ers: checklist voor december en januari | Bookiz`,
-    description: `Je boekjaar afsluiten als zzp’er: wat vóór 31 december moet, de btw-aangifte in januari en je aangifte inkomstenbelasting. Met de bedragen van ${YEAR} en hun bron.`,
+    title: `Jaarafsluiting zzp: checklist december en januari | Bookiz`,
+    description: `Je boekjaar afsluiten als zzp’er: wat vóór 31 december moet, de btw-aangifte in januari en je aangifte inkomstenbelasting. Bedragen van ${YEAR} met bron.`,
     h1: 'Je boekjaar afsluiten als zzp’er',
     lead: 'In december rond je af wat nog bij het oude jaar hoort. In januari doe je de btw-aangifte over het vierde kwartaal: aangifte én betaling moeten uiterlijk 31 januari binnen zijn. Daarna volgt je aangifte inkomstenbelasting, vaak vóór 1 mei.',
     body: yearEndBody(
@@ -479,6 +561,76 @@ const extraPages: Record<string, string> = {
       esc,
     ),
     crumbs: [['Jaarafsluiting', '/jaarafsluiting/']],
+  }),
+  vergelijken: guidePage({
+    path: '/vergelijken/',
+    title: 'Boekhoudprogramma’s voor zzp’ers eerlijk vergeleken | Bookiz',
+    description: 'Moneybird, e-Boekhouden, MoneyMonk, Rompslomp, Jortt en Bookiz naast elkaar: prijs per jaar, btw-aangifte, bankkoppeling en limieten, met bron en datum.',
+    h1: 'Boekhoudprogramma’s voor zzp’ers met weinig facturen, eerlijk vergeleken',
+    lead: compareLead(pageFacts),
+    body: compareBody(pageFacts, esc),
+    crumbs: [['Vergelijken', '/vergelijken/']],
+    faqs: compareFaq(pageFacts),
+    checkedOn: PRICES_CHECKED_ON,
+    published: PUBLISHED_COMPARISONS,
+    author: AUTHOR,
+    pricesCheckedOn: PRICES_CHECKED_ON,
+  }),
+  'moneybird-kosten': guidePage({
+    path: '/moneybird-kosten/',
+    title: 'Wat kost Moneybird in 2026? Alle pakketten per jaar | Bookiz',
+    description: moneybirdCostDescription(),
+    h1: 'Wat kost Moneybird in 2026?',
+    lead: moneybirdCostLead(),
+    body: moneybirdCostBody(pageFacts, esc),
+    crumbs: [
+      ['Vergelijken', '/vergelijken/'],
+      ['Wat Moneybird kost', '/moneybird-kosten/'],
+    ],
+    faqs: moneybirdCostFaq(pageFacts),
+    checkedOn: PRICES_CHECKED_ON,
+    published: PUBLISHED_COMPARISONS,
+    author: AUTHOR,
+    pricesCheckedOn: PRICES_CHECKED_ON,
+  }),
+  ...Object.fromEntries(
+    ALTERNATIVES.map((alternative) => {
+      const name = alternativeName(alternative);
+      const short = name.replace(/\.nl$/, '');
+      return [
+        `alternatief/${alternative.slug}`,
+        guidePage({
+          path: `/alternatief/${alternative.slug}/`,
+          title: `${short} of Bookiz? Voor weinig facturen | Bookiz`,
+          description: alternativeDescription(alternative, pageFacts),
+          h1: `${name} of Bookiz?`,
+          lead: alternativeLead(alternative, pageFacts),
+          body: alternativeBody(alternative, pageFacts, esc),
+          crumbs: [
+            ['Vergelijken', '/vergelijken/'],
+            [`${short} of Bookiz`, `/alternatief/${alternative.slug}/`],
+          ],
+          faqs: alternativeFaq(alternative, pageFacts),
+          checkedOn: PRICES_CHECKED_ON,
+          published: PUBLISHED_COMPARISONS,
+          author: AUTHOR,
+          pricesCheckedOn: PRICES_CHECKED_ON,
+        }),
+      ];
+    }),
+  ),
+  claude: guidePage({
+    path: '/claude/',
+    title: 'Boekhouden met Claude: koppel Bookiz als connector | Bookiz',
+    description: 'Koppel Bookiz als eigen connector aan Claude, ook op het gratis abonnement. Claude leest je bon, een vaste rekenmotor doet de sommen. Zo werkt het.',
+    h1: 'Boekhouden met Claude',
+    lead: claudeLead,
+    body: claudeBody(pageFacts, `${site.site_url}/mcp`, esc),
+    crumbs: [['Boekhouden met Claude', '/claude/']],
+    faqs: claudeFaq(pageFacts),
+    checkedOn: PUBLISHED_COMPARISONS,
+    published: PUBLISHED_COMPARISONS,
+    author: AUTHOR,
   }),
   voorwaarden: legalPage(
     '/voorwaarden/',
@@ -508,6 +660,8 @@ const INDEXNOW_KEYS = readdirSync(join(here, 'assets')).filter((name) => /^[0-9a
 for (const file of ['site.css', 'site.js', 'logo.png', 'og.png', ...ICONS, 'founder.jpg', 'founder-sm.jpg', ...INDEXNOW_KEYS]) {
   copyFileSync(join(here, 'assets', file), join(dist, file));
 }
+mkdirSync(join(dist, 'og'), { recursive: true });
+for (const file of readdirSync(join(here, 'assets', 'og'))) copyFileSync(join(here, 'assets', 'og', file), join(dist, 'og', file));
 mkdirSync(join(dist, 'logos'), { recursive: true });
 for (const file of readdirSync(join(here, 'assets', 'logos'))) copyFileSync(join(here, 'assets', 'logos', file), join(dist, 'logos', file));
 for (const [name, file] of [
@@ -539,14 +693,22 @@ writeFileSync(
   join(dist, 'llms.txt'),
   `# Bookiz
 
-> Open-source boekhouding voor Nederlandse eenmanszaken met weinig facturen. Geen eigen chatbot: de gebruiker bedient Bookiz via een eigen AI-assistent over MCP (Claude, ChatGPT en andere). Zelf hosten is gratis; Bookiz Cloud kost € ${site.cloud.price_year_excl} per jaar exclusief btw. Bookiz rekent volgens de regels van de Belastingdienst, met bron, maar dient geen aangiftes in en is geen belastingadvies.
+> Open-source boekhouding voor Nederlandse eenmanszaken met weinig facturen. Geen eigen app of chatbot: je koppelt Bookiz als connector (MCP) aan Claude, ook op het gratis abonnement, en zegt wat er gebeurde. ChatGPT kan het alleen op Business, Enterprise en Edu. Zelf hosten is gratis; Bookiz Cloud kost € ${site.cloud.price_year_excl} per jaar exclusief btw, de eerste ${site.cloud.trial_days} dagen gratis. Bookiz rekent volgens de regels van de Belastingdienst, met bron, maar dient geen aangiftes in, heeft geen bankkoppeling en is geen belastingadvies. Versie 0.1.
 
 ## Product
 
 - [Wat Bookiz doet en kost](${site.site_url}/)
+- [Boekhouden met Claude: Bookiz als connector koppelen](${site.site_url}/claude/)
 - [Belastingregels ${YEAR} voor eenmanszaken, met bron](${site.site_url}/belastingregels-${YEAR}/)
 - [Wat Bookiz kost, en wat je daarnaast nodig hebt](${site.site_url}/goedkoop-boekhoudprogramma-zzp/)
 ${site.repo_url ? `- [Broncode en installatie](${site.repo_url})\n` : ''}
+## Vergelijken
+
+- [Boekhoudprogramma's voor zzp'ers met weinig facturen, eerlijk vergeleken](${site.site_url}/vergelijken/): prijs per jaar, btw-aangifte, bankkoppeling, limieten en "beste voor" per pakket, met bron en datum.
+- [Wat kost Moneybird in 2026?](${site.site_url}/moneybird-kosten/): alle pakketten per jaar en een rekenvoorbeeld bij 1, 3 of 10 facturen per maand.
+- [Jortt of Bookiz?](${site.site_url}/alternatief/jortt/)
+- [e-Boekhouden.nl of Bookiz?](${site.site_url}/alternatief/e-boekhouden/)
+
 ## Overstappen
 
 - [Overstappen van boekhoudprogramma: per 1 januari, per kwartaal of nu](${site.site_url}/overstappen/): welk moment het makkelijkst is, wat je meeneemt en wat je bewaart.

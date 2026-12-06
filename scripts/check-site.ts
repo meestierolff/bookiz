@@ -43,6 +43,9 @@ for (const [path, html] of pages) {
   else if (description.length > 175) notes.push(`${path}: description is ${description.length} characters; search results may cut it`);
   const canonical = /<link rel="canonical" href="([^"]*)"/.exec(html)?.[1];
   if (canonical !== `${origin}${path}`) problems.push(`${path}: canonical is ${canonical ?? 'missing'}, expected ${origin}${path}`);
+  const share = /<meta property="og:image" content="([^"]*)"/.exec(html)?.[1];
+  if (!share?.startsWith(`${origin}/`)) problems.push(`${path}: og:image is ${share ?? 'missing'}, expected an image on ${origin}`);
+  else if (!existsSync(join(dist, new URL(share).pathname))) problems.push(`${path}: og:image ${share} is not in the build`);
   const h1s = (html.match(/<h1[\s>]/g) ?? []).length;
   if (h1s !== 1) problems.push(`${path}: ${h1s} h1 elements`);
   // The privacy statement says the public pages count visits with Vercel Web Analytics.
@@ -89,6 +92,24 @@ const llms = readFileSync(join(dist, 'llms.txt'), 'utf8');
 for (const m of llms.matchAll(/\]\((https?:\/\/[^)\s]+)\)/g)) {
   const url = new URL(m[1] as string);
   if (url.origin === origin && !pages.has(url.pathname)) problems.push(`llms.txt: ${url.href} is not a page in the sitemap`);
+}
+
+// Redirects: every page has a 308 from its path without the slash (Google otherwise picks that as canonical),
+// and every fixed redirect target is a real page.
+const vercel = JSON.parse(readFileSync(join(dist, '..', '..', 'vercel.json'), 'utf8')) as { redirects: { source: string; destination: string }[] };
+const slashRule = vercel.redirects.find((r) => r.destination.endsWith('/:page/'));
+const slashPages = new Set(/^\/:page\(([^)]*)\)$/.exec(slashRule?.source ?? '')?.[1]?.split('|') ?? []);
+for (const path of pages.keys()) {
+  if (path !== '/' && !slashPages.has(path.slice(1, -1))) problems.push(`vercel.json: no redirect from ${path.slice(0, -1)} to ${path}`);
+}
+for (const redirect of vercel.redirects) {
+  const url = new URL(redirect.destination, origin);
+  if (url.origin !== origin || redirect.destination.includes('/:')) continue;
+  if (!pages.has(url.pathname)) problems.push(`vercel.json: ${redirect.source} redirects to ${url.pathname}, which is not a page`);
+  else if (url.hash && !ids.get(url.pathname)?.has(url.hash.slice(1))) problems.push(`vercel.json: ${redirect.source} redirects to ${url.pathname}${url.hash}, but that anchor does not exist`);
+}
+for (const brand of ['jortt', 'e-boekhouden']) {
+  if (!pages.has(`/alternatief/${brand}/`)) problems.push(`vercel.json: /${brand}-alternatief redirects to /alternatief/${brand}/, which is not a page`);
 }
 
 for (const note of notes) console.warn(`  note: ${note}`);

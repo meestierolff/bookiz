@@ -65,7 +65,7 @@ export const moneybirdFaq = (): [string, string][] => [
   ['Raak ik mijn Moneybird-gegevens kwijt als ik opzeg?', `Als je niets doet, wel. Moneybird verwijdert je administratie 14 dagen na de einddatum van je abonnement, tenzij je alsnog een pakket kiest, zoals Compact. Maak daarom eerst een jaarexport van elk boekjaar.`],
   ['Kan ik Moneybird opzeggen via de app of per e-mail?', `Nee. Opzeggen kan alleen in de webversie, op een computer of in de desktopversie op je telefoon, en alleen door de eigenaar van de administratie.`],
   ['Is Moneybird nog gratis?', `Nee. Sinds de nieuwe pakketten van 1 juli 2026 heeft elke administratie een abonnement nodig. Het kleinste pakket, Compact, kost ${money(COMPETITOR_PRICES.moneybird.compactYear)} per maand bij een jaarabonnement.`],
-  ['Heeft Bookiz een bankkoppeling zoals Moneybird?', `Nee. Je meldt een betaling aan je assistent. Heb je een bankkoppeling, voorraad of personeel nodig, dan past Moneybird beter.`],
+  ['Heeft Bookiz een bankkoppeling?', `Nee. Je meldt een betaling aan je assistent. Heb je een bankkoppeling, voorraad of personeel nodig, dan past een volledig pakket beter.`],
 ];
 
 export function moneybirdBody(f: MoneybirdFacts, esc: Esc): string {
@@ -89,7 +89,7 @@ export function moneybirdBody(f: MoneybirdFacts, esc: Esc): string {
   <p>Tijdlijn voor een overstap per 1 januari 2027:</p>
   <ul>
   <li><strong>December 2026:</strong> maak je laatste facturen van 2026 in Moneybird. Probeer Bookiz ernaast.</li>
-  <li><strong>1 januari 2027:</strong> nieuwe facturen maak je in Bookiz. Zet je klanten en openstaande facturen over (zie hieronder).</li>
+  <li><strong>1 januari 2027:</strong> nieuwe facturen maak je in Bookiz. Je oude jaren bewaar je als export; je nieuwe jaar begint schoon.</li>
   <li><strong>Januari 2027:</strong> doe de btw-aangifte over het vierde kwartaal van 2026 uit Moneybird, uiterlijk ${f.q4Deadline}. Lees ook hoe je <a href="/jaarafsluiting/">je boekjaar afsluit</a>.</li>
   <li><strong>Na die aangifte:</strong> maak de jaarexport van 2026 en zeg op, of kies Compact.</li>
   </ul>
@@ -102,7 +102,7 @@ export function moneybirdBody(f: MoneybirdFacts, esc: Esc): string {
     <caption>Prijzen per jaar, gecontroleerd op ${priceDate}</caption>
     <thead><tr><th scope="col">Pakket</th><th scope="col">Prijs per jaar</th><th scope="col">Grenzen</th><th scope="col">Past bij</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Bookiz, zelf hosten</th><td data-label="Prijs per jaar">€ 0</td><td data-label="Grenzen">Je installeert het zelf (Node.js). Geen bankkoppeling, voorraad of loon.</td><td data-label="Past bij">Wie zelf wil hosten en Claude Desktop of Claude Code gebruikt</td></tr>
+      <tr><th scope="row">Bookiz, zelf hosten</th><td data-label="Prijs per jaar">€ 0</td><td data-label="Grenzen">Je installeert het zelf (Node.js). Geen bankkoppeling, voorraad of loon.</td><td data-label="Past bij">Wie zijn gegevens op zijn eigen computer wil houden en het zelf kan installeren</td></tr>
       <tr><th scope="row">Bookiz Cloud</th><td data-label="Prijs per jaar">${money(f.cloudPrice)} excl. btw (${money(f.cloudPriceIncl)} incl.), eerste ${f.trialDays} dagen gratis</td><td data-label="Grenzen">Geen bankkoppeling. Alleen eenmanszaak en factuurstelsel.</td><td data-label="Past bij">Eenmanszaak met weinig facturen en een eigen AI-assistent</td></tr>
       <tr><th scope="row">Moneybird Compact</th><td data-label="Prijs per jaar">${money(m.compactYear * 12)} (jaarabonnement) of ${money(m.compactMonth * 12)} (maand)</td><td data-label="Grenzen">1 verkoopfactuur per maand, geen btw-aangifte, 5 banktransacties per maand</td><td data-label="Past bij">Je oude administratie bewaren</td></tr>
       <tr><th scope="row">Moneybird Start</th><td data-label="Prijs per jaar">${money(m.startYear * 12)} (jaarabonnement) of ${money(m.startMonth * 12)} (maand)</td><td data-label="Grenzen">200 verkoopfacturen en 20 banktransacties per maand, geen bankkoppeling</td><td data-label="Past bij">Zzp'er die in Moneybird btw-aangifte doet zonder bankkoppeling</td></tr>
@@ -128,13 +128,9 @@ export function moneybirdBody(f: MoneybirdFacts, esc: Esc): string {
   <tr><th scope="row">Overstappen en Bookiz zelf hosten, alles exporteren</th><td data-label="Moneybird">${money(m.startMonth)}</td><td data-label="Bookiz Cloud">€ 0</td><td data-label="Totaal 2027">${money(m.startMonth)}</td></tr>
   </tbody></table>
   <p>Wie op Start blijft met een jaarabonnement, betaalt 12 x ${money(m.startYear)} = ${money(m.startYear * 12)}. Kreeg je sinds de nieuwe pakketten van 1 juli 2026 een overgangskorting, dan is jouw bedrag anders: kijk in Moneybird bij Instellingen › Abonnement › Huidig pakket › Verbruik.</p>
-  <h2>Klanten en openstaande facturen overzetten</h2>
-  <p>Je neemt alleen mee wat na de overstapdatum doorloopt: je klanten, je onbetaalde facturen, je bedrijfsmiddelen met hun boekwaarde en, bij een overstap midden in het jaar, je laatste factuurnummer.</p>
-  <ul>
-  <li><strong>Met je assistent.</strong> Moneybird heeft een eigen MCP-koppeling voor AI-assistenten; alleen-lezen is genoeg. Koppel je assistent aan Moneybird en aan Bookiz en zeg: "Ik stap per 1 januari over van Moneybird. Zet mijn klanten en openstaande facturen over naar Bookiz." Je bedrijfsmiddelen en hun boekwaarde geef je zelf op.</li>
-  <li><strong>Zonder koppeling.</strong> Lees de gegevens voor uit je export. Bookiz vraagt om de bedragen en schat niets.</li>
-  </ul>
-  <p>Controleer daarna: het openstaande bedrag in Bookiz moet gelijk zijn aan dat in Moneybird. De overstapfunctie van Bookiz is nieuw en is gebouwd vanuit de regels, niet getest op een echte export van een ander pakket. Meld het als er iets niet klopt.</p>
+  <h2>Wat loopt er door na de overstap?</h2>
+  <p>Je oude jaren zet je niet over: die bewaar je als export. Wat na de overstapdatum doorloopt, zijn je onbetaalde facturen, je bedrijfsmiddelen met hun boekwaarde en, bij een overstap midden in het jaar, je laatste factuurnummer. Die geef je in Bookiz op; Bookiz vraagt om de bedragen en schat niets.</p>
+  <p>Eerlijk is eerlijk: Bookiz heeft een functie om een beginstand op te geven, maar die is nog niet getest op een echte export uit Moneybird. Controleer daarom na de overstap of het openstaande bedrag in Bookiz gelijk is aan dat in Moneybird, en meld het als er iets niet klopt.</p>
   <p>Stap je midden in het jaar over, dan geef je je laatste factuurnummer op en telt Bookiz daarna door. Per 1 januari kun je met een nieuwe reeks beginnen.</p>
   <p>Gebruik je de kleineondernemersregeling, dan geef je in Bookiz de startdatum van je KOR op. Bookiz houdt je omzet bij tegen de grens van <a href="/belastingregels-2026/#kor_omzetgrens">${f.korOmzetgrens}</a>.</p>
   <h2>Wat Bookiz niet kan</h2>
@@ -142,7 +138,7 @@ export function moneybirdBody(f: MoneybirdFacts, esc: Esc): string {
   <h2>Volgende stap</h2>
   <ul>
   <li>Lees eerst <a href="/overstappen/">wanneer je het makkelijkst overstapt</a> (gids).</li>
-  <li>Bekijk <a href="/goedkoop-boekhoudprogramma-zzp/">wat Bookiz kost en wat je daarnaast nodig hebt</a>.</li>
+  <li>Bekijk <a href="/moneybird-kosten/">wat Moneybird kost bij 1, 3 of 10 facturen per maand</a> en <a href="/goedkoop-boekhoudprogramma-zzp/">wat Bookiz kost</a>.</li>
   <li><a href="/app">Probeer Bookiz Cloud ${f.trialDays} dagen gratis</a> of <a href="https://github.com/meestierolff/bookiz">host het zelf, gratis</a>.</li>
   </ul>
   <h2>Bronnen</h2>
@@ -158,12 +154,14 @@ export type CostFacts = {
   trialDays: number;
   dfy: { year: string; yearIncl: string } | null;
   repoUrl: string;
+  /** The shared comparison table (compare.ts), rendered by the build. */
+  comparison: string;
 };
 
 export const costFaq = (f: CostFacts): [string, string][] => [
   [
     'Bestaat er een gratis boekhoudprogramma voor zzp’ers?',
-    `Ja. Bookiz kun je gratis zelf hosten; het is open source onder AGPL-3.0. Je installeert het op je eigen computer en koppelt het aan Claude Desktop of Claude Code. Wil je dat niet zelf doen, dan kost Bookiz Cloud ${f.cloudYear} per jaar exclusief btw.`,
+    `Ja. Bookiz kun je gratis zelf hosten; het is open source onder AGPL-3.0. Je installeert het op je eigen computer; de stappen staan in de README op GitHub. Wil je dat niet zelf doen, dan kost Bookiz Cloud ${f.cloudYear} per jaar exclusief btw.`,
   ],
   [
     'Zijn er kosten per factuur?',
@@ -191,10 +189,12 @@ ${f.dfy ? `      <tr><th scope="row">Done For You</th><td class="value">${f.dfy.
   </table>
   <p>Je betaalt niet per factuur, per bon of per btw-aangifte.</p>
 
+  ${f.comparison}
+
   <h2>Wat je daarnaast nodig hebt</h2>
   <ul>
     <li><strong>Een AI-assistent die MCP ondersteunt.</strong> Bij Claude kan dat op elk abonnement, ook het gratis: daarop mag je één eigen connector toevoegen, en dat is genoeg voor Bookiz. Bij ChatGPT kan een eigen MCP-server met schrijfrechten alleen op Business, Enterprise en Edu.</li>
-    <li><strong>Voor zelf hosten:</strong> Node.js en Claude Desktop of Claude Code. De stappen staan in de <a href="${esc(f.repoUrl)}">README op GitHub</a>.</li>
+    <li><strong>Voor zelf hosten:</strong> Node.js en een assistent die een lokale MCP-server kan starten. De stappen staan in de <a href="${esc(f.repoUrl)}">README op GitHub</a>.</li>
   </ul>
 
   <h2>Waar let je op bij een goedkoop boekhoudprogramma?</h2>
@@ -217,7 +217,7 @@ ${f.dfy ? `      <tr><th scope="row">Done For You</th><td class="value">${f.dfy.
     <li>Btw-aangifte per rubriek in hele euro’s, met de documenten achter elk getal. Per kwartaal, per maand of, als de Belastingdienst dat heeft toegestaan, één keer per jaar.</li>
     <li>De kleineondernemersregeling: facturen zonder btw en je omzet tegen de grens.</li>
     <li>Een jaaroverzicht met winst, ondernemersaftrek, MKB-winstvrijstelling en wat je opzij zet voor inkomstenbelasting en Zvw.</li>
-    <li>Periodieke facturen, overstappen vanuit een ander pakket, en export van een heel jaar als één bestand.</li>
+    <li>Periodieke facturen, en export van een heel jaar als één bestand plus een Excel per jaar voor je boekhouder.</li>
   </ul>
 
   <h2>Wat er niet in zit</h2>
@@ -230,7 +230,7 @@ ${f.dfy ? `      <tr><th scope="row">Done For You</th><td class="value">${f.dfy.
   <ul>
     <li><a href="/app">Probeer Bookiz Cloud ${f.trialDays} dagen gratis</a>; je logt in met je e-mailadres.</li>
     <li><a href="${esc(f.repoUrl)}">Host het zelf</a>, gratis.</li>
-    <li>Gebruik je nu Moneybird? Lees <a href="/overstappen/moneybird/">Moneybird opzeggen en overstappen</a>, met een rekenvoorbeeld.</li>
+    <li>Gebruik je nu Moneybird? Lees <a href="/moneybird-kosten/">wat Moneybird kost</a> en <a href="/overstappen/moneybird/">Moneybird opzeggen en overstappen</a>.</li>
     <li>Kom je van een ander pakket? Lees <a href="/overstappen/">wanneer en hoe je overstapt</a>.</li>
   </ul>
 

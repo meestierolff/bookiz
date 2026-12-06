@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: 'Bricolage Grotesque'; src: url('/fonts/bricolage-grotesque.woff2') format('woff2'); font-weight: 200 800; }
+@font-face { font-family: 'Geist'; src: url('/fonts/geist.woff2') format('woff2'); font-weight: 100 900; }
+html, body { margin: 0; }
+body { width: 1200px; height: 630px; overflow: hidden; background: #0d0d0d; color: #f3ede4; font-family: 'Geist', sans-serif; }
+.card { position: relative; box-sizing: border-box; width: 1200px; height: 630px; padding: 78px 84px 64px; display: flex; flex-direction: column;
+  background: radial-gradient(900px 620px at 100% 0%, rgba(250, 73, 1, 0.30), rgba(250, 73, 1, 0) 70%), #0d0d0d; }
+.brand { display: flex; align-items: center; gap: 18px; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 46px; letter-spacing: -0.01em; }
+.brand img { width: 68px; height: 68px; }
+.kicker { margin-top: auto; font-family: 'Geist', sans-serif; font-size: 22px; letter-spacing: 0.14em; text-transform: uppercase; color: #fa4901; }
+h1 { margin: 14px 0 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 76px; line-height: 1.02; letter-spacing: -0.025em; max-width: 1020px; text-wrap: balance; }
+h1.long { font-size: 62px; }
+p { margin: 26px 0 0; font-size: 29px; line-height: 1.35; color: #b9b1a6; max-width: 980px; text-wrap: balance; }
+.url { margin-top: 30px; font-size: 27px; color: #fa4901; font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="brand"><img src="/logo.png" alt="">Bookiz</div>
+  <div class="kicker" id="k"></div>
+  <h1 id="h"></h1>
+  <p id="s"></p>
+  <div class="url">boekiehouder.nl</div>
+</div>
+<script>
+const q = new URLSearchParams(location.search);
+document.getElementById('k').textContent = q.get('k') || '';
+const h = document.getElementById('h');
+h.textContent = q.get('h') || '';
+if ((q.get('h') || '').length > 40) h.className = 'long';
+document.getElementById('s').textContent = q.get('s') || '';
+</script>
+</body>
+</html>

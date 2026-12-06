@@ -29,33 +29,6 @@
     return;
   }
 
-  // ---------- Rotating assistant name ----------
-  let word = 0;
-  const rot = document.getElementById('rot');
-  const rotLogo = document.getElementById('rot-logo');
-  const rotName = document.getElementById('rot-name');
-  // While the headline says "AI agents", the demo shows the first real assistant.
-  const demoAssistant = () => data.assistants[word === 0 ? 1 : word];
-  const showAssistant = () => {
-    const current = data.assistants[word];
-    rotLogo.src = current.logo;
-    rotName.textContent = current.name;
-    const demo = demoAssistant();
-    $$('.js-assistant-name').forEach((node) => (node.textContent = demo.name));
-    $$('.js-assistant-logo').forEach((node) => (node.src = demo.logo));
-  };
-  if (rot && rotLogo && rotName && !reduce) {
-    setInterval(() => {
-      if (document.hidden) return;
-      rot.classList.add('out');
-      setTimeout(() => {
-        word = (word + 1) % data.assistants.length;
-        showAssistant();
-        rot.classList.remove('out');
-      }, 280);
-    }, 2600);
-  }
-
   // ---------- Demo chat ----------
   const msgs = document.getElementById('msgs');
   const ledger = document.getElementById('ledger');
@@ -89,7 +62,7 @@
     const box = el('div', 'msg msg-bot');
     const tile = el('span', 'tile');
     const img = el('img');
-    img.src = demoAssistant().logo;
+    img.src = data.assistant.logo;
     img.alt = '';
     tile.append(img);
     box.append(tile, el('div', 'bubble-bot', step.text));
@@ -161,61 +134,4 @@
     }
   }
 
-  // ---------- Agents (a replayed example, not usage figures) ----------
-  const cards = $$('[data-agent]');
-  const feed = document.getElementById('feed');
-  const busy = document.getElementById('busy');
-  const total = document.getElementById('total');
-  if (!cards.length || !feed) return;
-  const agents = data.agents;
-  const seed = data.seed;
-  const runs = agents.map(() => 0);
-  let working = [0, 3];
-  let tick = 0;
-  const seedTotal = seed.reduce((a, b) => a + b, 0);
-  const pad = (n) => String(n).padStart(2, '0');
-
-  const step = () => {
-    working.forEach((w) => runs[w]++);
-    tick += 1;
-    const a = (tick * 5) % agents.length;
-    let b = (tick * 3 + 2) % agents.length;
-    if (b === a) b = (b + 1) % agents.length;
-    working = [a, b];
-    const base = 9 * 3600 + 41 * 60 + tick * 13;
-    const time = `${pad(Math.floor(base / 3600) % 24)}:${pad(Math.floor(base / 60) % 60)}:${pad(base % 60)}`;
-    working.forEach((w) => {
-      const agent = agents[w];
-      const row = el('li');
-      const stamp = el('time', '', time);
-      const text = el('span');
-      text.append(el('b', '', agent.name.replace('-agent', '')), document.createTextNode(' '), el('span', '', agent.logs[runs[w] % agent.logs.length]));
-      row.append(stamp, text);
-      feed.prepend(row);
-    });
-    while (feed.children.length > 12) feed.lastElementChild.remove();
-    Array.from(feed.children).forEach((row, i) => (row.style.opacity = String(Math.max(0.25, 1 - i * 0.07))));
-
-    cards.forEach((card, i) => {
-      const isWorking = working.includes(i);
-      const n = runs[i];
-      const agent = agents[i];
-      card.classList.toggle('working', isWorking);
-      card.classList.toggle('done', !isWorking && n > 0);
-      $('.txt', card).textContent = isWorking ? agent.logs[n % agent.logs.length] : n > 0 ? agent.logs[(n - 1) % agent.logs.length] : 'Wacht op je assistent';
-      $('.status', card).textContent = isWorking ? 'Aan het werk' : n > 0 ? 'Klaar' : 'Stand-by';
-      $('.n', card).textContent = String(seed[i] + n);
-    });
-    busy.textContent = `${working.length} agents aan het werk`;
-    total.textContent = String(seedTotal + runs.reduce((x, y) => x + y, 0));
-  };
-
-  step();
-  if (!reduce) {
-    const loop = () => {
-      if (!document.hidden) step();
-      setTimeout(loop, 1900);
-    };
-    setTimeout(loop, 1900);
-  }
 })();

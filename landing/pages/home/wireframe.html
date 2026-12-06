@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wireframe homepage Bookiz (5 december 2026)</title>
+<style>
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; color: #000; background: #fff; }
+  .frame { max-width: 375px; margin: 24px auto; border: 2px solid #000; }
+  .note { max-width: 640px; margin: 24px auto; padding: 0 16px; }
+  section { border-top: 1px dashed #000; padding: 16px; position: relative; }
+  .tag { position: absolute; right: 8px; top: 6px; font: 11px/1 ui-monospace, monospace; border: 1px solid #000; padding: 2px 4px; }
+  h1 { font-size: 26px; line-height: 1.1; margin: 8px 0; }
+  h2 { font-size: 20px; line-height: 1.15; margin: 4px 0 8px; }
+  h3 { font-size: 15px; margin: 8px 0 2px; }
+  p { margin: 6px 0; }
+  .eyebrow { font: 11px/1.2 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .08em; }
+  .btn { display: block; border: 2px solid #000; padding: 10px; text-align: center; font-weight: 700; margin: 10px 0 4px; }
+  .box { border: 1px solid #000; background: repeating-linear-gradient(45deg, #fff 0 8px, #eee 8px 9px); padding: 14px; text-align: center; font-size: 12px; margin: 8px 0; }
+  .small { font-size: 12px; }
+  .fold { border-top: 3px solid #000; margin: 0 -16px; position: relative; }
+  .fold span { position: absolute; right: 8px; top: -16px; font: 11px ui-monospace, monospace; background: #fff; padding: 0 4px; }
+  ul { padding-left: 18px; margin: 6px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 12px; }
+  td, th { border: 1px solid #000; padding: 3px; text-align: left; vertical-align: top; }
+</style>
+</head>
+<body>
+<div class="note">
+  <h1>Wireframe homepage</h1>
+  <p>Zwart-wit, echte tekst, vakken voor beeld. Breedte 375 px. Het label rechtsboven noemt de regel uit <code>story.md</code> die de sectie vertelt. De lijn "vouw" staat op 812 px (iPhone-hoogte): knop en risicoregel staan erboven. Mees keurt de volgorde goed of past hem aan.</p>
+</div>
+<div class="frame">
+  <section><span class="tag">header</span>
+    <p><b>Bookiz</b> · menu · <span class="small">[Start 30 dagen gratis]</span></p>
+  </section>
+  <section><span class="tag">1 · 3 · 4</span>
+    <p class="small">○ Overstappen per 1 januari? Zo doe je dat »</p>
+    <p class="eyebrow">Voor eenmanszaken met weinig facturen</p>
+    <h1>Boekhouden voor die paar factuurtjes. In de chat die je al open hebt.</h1>
+    <p>Zeg tegen Claude wat er gebeurde. Bookiz maakt de factuur, boekt de bon en zet je btw-aangifte per rubriek klaar, elke regel met de bron van de Belastingdienst. € 99 per jaar, of gratis als je het zelf host.</p>
+    <span class="btn">Start 30 dagen gratis »</span>
+    <p class="small">Geen betaalgegevens nodig. Werkt met Claude, ook met het gratis abonnement.</p>
+    <p class="small"><u>Bekijk een voorbeeld</u> · <u>of host het zelf, gratis</u></p>
+    <div class="fold"><span>vouw 812 px</span></div>
+    <p class="small">[Belastingregels 2026 met bron · elke nacht gecontroleerd] [Open source · op GitHub] [Werkt met Claude · ook gratis] [Versie 0.1 · gemaakt door Mees]</p>
+  </section>
+  <section><span class="tag">3</span>
+    <p class="eyebrow">Voorbeeld: een nagespeeld gesprek</p>
+    <p class="small">[01 Bonnetje] [02 Factuur] [03 Btw-aangifte]</p>
+    <div class="box">Chatvenster: Claude met Bookiz verbonden.<br>Bon → record_expense → "Geboekt als K2026-003 …"</div>
+    <div class="box">Jouw boeken · voorbeeld: twee regels + "Volgende deadline Btw Q4 · 31 januari"</div>
+    <p class="small">Nagespeeld met voorbeeldbedragen, geen echte klant.</p>
+    <div class="box">Later: echte video, 60 tot 90 s, met datum (nog niet opgenomen)</div>
+  </section>
+  <section><span class="tag">1 · 2</span>
+    <p class="eyebrow">Herken je dit?</p>
+    <h2>Je bent ondernemer. Geen boekhouder.</h2>
+    <p>Je administratie is een handvol facturen, een stapel bonnetjes en een paar btw-aangiftes per jaar. Toch voelt het elke keer als een berg.</p>
+    <ul><li>“Waarom betaal ik hier elke maand voor?”</li><li>“Welke rubriek was dit ook alweer?”</li><li>“Dat bonnetje zit ergens in mijn jaszak.”</li><li>“Ik betaal wel iemand om ernaar te kijken.”</li></ul>
+  </section>
+  <section><span class="tag">3 · 4</span>
+    <p class="eyebrow">Met opzet klein</p>
+    <h2>Je zegt wat er gebeurde. Bookiz regelt de rest.</h2>
+    <table><tr><th></th><th>Zonder</th><th>Met Bookiz</th></tr><tr><td>Bonnetjes</td><td>Schoenendoos</td><td>Foto in de chat</td></tr><tr><td>Facturen</td><td>Kopiëren, ophogen</td><td>Eén zin</td></tr><tr><td>Btw</td><td>Avond googelen</td><td>Per rubriek klaar</td></tr><tr><td>Jaar</td><td>Paar honderd euro</td><td>Wat je opzij zet</td></tr><tr><td>Kosten</td><td>Elke maand</td><td>€ 99 per jaar</td></tr></table>
+  </section>
+  <section><span class="tag">2 opgelost</span>
+    <h2>Volgende 31 januari ziet er zo uit</h2>
+    <p>Je opent Claude en vraagt: “Hoe sta ik ervoor?” … Je neemt de getallen over in Mijn Belastingdienst Zakelijk. Klaar.</p>
+  </section>
+  <section><span class="tag">3</span>
+    <h2>Zo begin je</h2>
+    <p><b>1</b> Maak een account · <b>2</b> Koppel Bookiz aan Claude (<u>hoe dat gaat</u>) · <b>3</b> Zeg wat er gebeurde</p>
+  </section>
+  <section><span class="tag">3 · 4</span>
+    <h2>Alles wat een eenmanszaak nodig heeft. Niets meer.</h2>
+    <div class="box">Factuur "Studio Voorbeeld", gelabeld voorbeeld</div>
+    <div class="box">Btw per rubriek: 1a · 4a · 5b · 5g (voorbeeldbedragen)</div>
+    <p class="small">KOR-grens · Bonnen naar je mailbox · Jaaroverzicht · Een heel jaar als één bestand · Overstappen per 1 januari of per kwartaal</p>
+  </section>
+  <section><span class="tag">1 · 4</span>
+    <p class="eyebrow">Eerlijk vergeleken</p>
+    <h2>Wat kost een boekhoudprogramma per jaar, als je weinig factureert?</h2>
+    <p>… tussen € 0 en € 239,40 per jaar … Bookiz Cloud kost € 99 per jaar. Het verschil zit in wat erbij zit: bankkoppeling, direct indienen en limieten.</p>
+    <div class="box">Tabel, op mobiel één kaart per pakket: Bookiz Cloud, zelf hosten, Moneybird Compact, Moneybird Start, e-Boekhouden ZZP, MoneyMonk Basis, Rompslomp Puur Factuur, Jortt ZZP. Per kaart: prijs, btw-aangifte, bank, indienen, limiet, beste voor, bron + datum.</div>
+    <p class="small">Wil je een bankkoppeling? Dan passen MoneyMonk Basis en e-Boekhouden.nl ZZP beter …</p>
+  </section>
+  <section><span class="tag">3</span>
+    <h2>De AI rekent niet</h2>
+    <p>Claude leest je bon … Een vaste rekenmotor past de belastingregels toe. Zelfde invoer, zelfde boeken.</p>
+    <div class="box">Regelkaart: KOR-grens € 20.000 · citaat · [Bron: belastingdienst.nl] [gecheckt 16 november 2026]</div>
+  </section>
+  <section><span class="tag">1 · 3</span>
+    <h2>Een briefje van de maker</h2>
+    <div class="box">Foto Mees</div>
+    <p>… Bookiz is versie 0.1. Er zijn nog geen klanten; jij bent een van de eersten.</p>
+  </section>
+  <section><span class="tag">1</span>
+    <h2>Voor wie is Bookiz?</h2>
+    <p class="small">Zzp’ers met weinig facturen · Wie al met Claude werkt · Wie zijn gegevens wil meenemen</p>
+    <p class="small">Niet voor jou als … bankkoppeling … kies dan MoneyMonk Basis of e-Boekhouden.nl ZZP.</p>
+  </section>
+  <section><span class="tag">4</span>
+    <h2>Eén prijs. Geen kosten per factuur.</h2>
+    <div class="box" style="background:#fff">Bookiz Cloud · € 99 /jaar excl. btw · € 119,79 incl. · 30 dagen gratis<br><b>[Start 30 dagen gratis »]</b></div>
+    <p class="small">Liever zelf hosten? … Naar GitHub.</p>
+    <p class="small">Liever dat een boekhouder je aangiftes indient? Done For You komt eraan … Zet je op de lijst.</p>
+  </section>
+  <section><span class="tag">2 · 3 · 4</span>
+    <h2>Veelgestelde vragen</h2>
+    <p class="small">9 vragen, uitklapbaar</p>
+  </section>
+  <section><span class="tag">2</span>
+    <h2>Klaar met die knoop in je maag?</h2>
+    <span class="btn">Start 30 dagen gratis »</span>
+    <p class="small">of host het zelf, gratis</p>
+  </section>
+</div>
+</body>
+</html>
